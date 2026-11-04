@@ -4,7 +4,7 @@ import { runInProcess } from '../../lib/bench'
 export const cache = 30 // cache ทั้งหน้า 30 วินาที (วัดจริงใช้ CPU ~0.5 วินาที — จำผลไว้ 30 วินาที)
 
 export default async function LiveStats() {
-  const results = await runInProcess(20_000)
+  const results = await runInProcess(6_000)
 
   return (
     <div id="live-stats">
@@ -26,3 +26,6 @@ export default async function LiveStats() {
     </div>
   )
 }
+
+/** ตอบเป็นชิ้นส่วน/ไฟล์ — ไม่ถูกครอบด้วย _layout.tsx */
+export const layout = false

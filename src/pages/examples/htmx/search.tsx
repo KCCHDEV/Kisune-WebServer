@@ -31,3 +31,6 @@ export const GET = defineRoute({
     )
   },
 })
+
+/** ตอบเป็นชิ้นส่วน/ไฟล์ — ไม่ถูกครอบด้วย _layout.tsx */
+export const layout = false

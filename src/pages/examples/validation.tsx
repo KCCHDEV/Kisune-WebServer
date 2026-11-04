@@ -11,11 +11,13 @@ const schema = t.Object({
   plan: t.Union([t.Literal('free'), t.Literal('pro')], { error: 'เลือกแพ็กเกจ free หรือ pro' }),
 })
 
+export const metadata = { title: "Validation" }
+
 export default function ValidationExample() {
   return (
     <Example
-      title="✅ Validation"
-      desc="ประกาศ schema ครั้งเดียว Elysia ตรวจข้อมูลให้ก่อนเข้า handler และ body มี type ทันที"
+      title="Validation"
+      desc="ประกาศ schema ครั้งเดียว Kitsune ตรวจข้อมูลให้ก่อนเข้า handler และ body มี type ทันที"
       file={import.meta.path}
     >
       <Card title="ลองส่งข้อมูลผิดดู">
@@ -52,7 +54,7 @@ export const POST = defineRoute({
   handler: ({ body }) => (
     // body: { name: string; email: string; age: number; plan: 'free' | 'pro' }
     <div class="alert alert-ok">
-      <strong>ผ่าน ✅</strong> สวัสดีคุณ <span safe>{body.name}</span> อายุ {body.age} ปี แพ็กเกจ{' '}
+      <strong>ผ่าน </strong> สวัสดีคุณ <span safe>{body.name}</span> อายุ {body.age} ปี แพ็กเกจ{' '}
       <code>{body.plan}</code>
     </div>
   ),

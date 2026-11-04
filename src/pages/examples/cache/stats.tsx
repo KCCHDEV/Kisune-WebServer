@@ -5,3 +5,6 @@ import { CacheStats } from '@components'
 export default function Stats() {
   return <CacheStats stats={cache.stats()} />
 }
+
+/** ตอบเป็นชิ้นส่วน/ไฟล์ — ไม่ถูกครอบด้วย _layout.tsx */
+export const layout = false

@@ -4,10 +4,12 @@ import { Example, Card, CodeBlock, Source } from '@components'
 
 export const cache = 300 // cache ทั้งหน้า 300 วินาที
 
+export const metadata = { title: "Testing ด้วย bun test" }
+
 export default function TestingExample() {
   return (
     <Example
-      title="🧪 Testing ด้วย bun test"
+      title="Testing ด้วย bun test"
       desc="createApp() คืนแอพที่ยังไม่เปิดพอร์ต เรียก app.handle(new Request(...)) ได้ตรงๆ เร็วและไม่ชนพอร์ตไหน"
       file={import.meta.path}
     >

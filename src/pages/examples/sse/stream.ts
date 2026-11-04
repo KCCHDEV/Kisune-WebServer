@@ -1,5 +1,5 @@
 // GET /examples/sse/stream — สตรีม event ทุก 1 วินาที จนกว่า client จะตัดการเชื่อมต่อ
-import { sse } from 'elysia'
+import { sse } from '@core/route'
 
 let clients = 0
 let price = 1_000

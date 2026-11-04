@@ -1,24 +1,32 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { relative } from 'node:path'
-import { projectFile } from '@core/files'
+import type { SafeHtml } from '@core/jsx'
 import { highlight } from '../lib/highlight'
 
-const cache = new Map<string, string>()
+const isProd = process.env.NODE_ENV === 'production'
 const safeIcon = '&lt;/&gt;' // escape ไว้แล้ว
+
+type Loaded = { mtime: number; html: SafeHtml; lines: number; name: string }
+const cache = new Map<string, Loaded>()
+
+/** อ่าน + highlight ไฟล์ครั้งเดียว (dev: อ่านใหม่เมื่อไฟล์เปลี่ยน) */
+function load(file: string): Loaded {
+  const hit = cache.get(file)
+  if (hit && isProd) return hit
+  const mtime = statSync(file).mtimeMs
+  if (hit && hit.mtime === mtime) return hit
+  const html = highlight(readFileSync(file, 'utf8'))
+  const loaded = { mtime, html, lines: html.split('\n').length, name: relative(process.cwd(), file).replaceAll('\\', '/') }
+  cache.set(file, loaded)
+  return loaded
+}
 
 /**
  * แสดงซอร์สโค้ดจริงของไฟล์ (พร้อม highlight) — ส่ง import.meta.path มาได้เลย
  *   <Source file={import.meta.path} />
  */
 export default function Source({ file, open }: { file: string; open?: boolean }) {
-  const name = relative(process.cwd(), file).replaceAll('\\', '/')
-  let safeHtml = cache.get(file)
-  if (safeHtml === undefined) {
-    // อ่านผ่าน projectFile: ตอนรันจาก build ซอร์สถูกคัดลอก/ฝังไว้ตาม path จากรากโปรเจกต์
-    safeHtml = highlight(readFileSync(projectFile(name), 'utf8'))
-    if (process.env.NODE_ENV === 'production') cache.set(file, safeHtml)
-  }
-  const lines = safeHtml.split('\n').length
+  const { html, lines, name } = load(file)
 
   return (
     <details class="source" open={open}>
@@ -32,7 +40,7 @@ export default function Source({ file, open }: { file: string; open?: boolean })
         <span class="source-meta" safe>{`${lines} บรรทัด`}</span>
       </summary>
       <pre>
-        <code>{safeHtml}</code>
+        <code>{html}</code>
       </pre>
     </details>
   )

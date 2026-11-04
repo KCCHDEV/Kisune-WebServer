@@ -3,10 +3,12 @@ import { Example, Card, Button } from '@components'
 
 export const cache = 300 // cache ทั้งหน้า 300 วินาที
 
+export const metadata = { title: "WebSocket chat" }
+
 export default function WebSocketExample() {
   return (
     <Example
-      title="💬 WebSocket chat"
+      title="WebSocket chat"
       desc="เปิดหน้านี้สองแท็บแล้วคุยกันได้เลย ใช้ pub/sub ในตัวของ Bun ส่งข้อความหาทุกคนในห้อง"
       file={import.meta.path}
       related={[`${import.meta.dir}/socket.ts`]}

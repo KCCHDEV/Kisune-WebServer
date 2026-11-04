@@ -4,10 +4,12 @@ import { products } from '../../../lib/db'
 
 let clicks = 0 // เก็บในหน่วยความจำ (รีสตาร์ทแล้วหาย)
 
+export const metadata = { title: "htmx patterns" }
+
 export default function HtmxExample() {
   return (
     <Example
-      title="🔁 htmx patterns"
+      title="htmx patterns"
       desc="เซิร์ฟเวอร์ส่ง HTML ชิ้นเล็กๆ กลับมา htmx เอาไปแปะในหน้า ไม่มี JSON และไม่ต้องมี framework ฝั่ง client"
       file={import.meta.path}
       related={['search.tsx', 'lazy.tsx', 'more.tsx'].map((f) => `${import.meta.dir}/${f}`)}

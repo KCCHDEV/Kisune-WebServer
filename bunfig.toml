@@ -1,5 +1,5 @@
 [test]
+# เทสอยู่ใน tests/ เท่านั้น (features/*/files/tests คือต้นแบบที่ตัวติดตั้งคัดลอกไปใช้ ไม่ใช่เทสของโปรเจกต์นี้)
+root = "./tests"
 # ตั้งค่า env ก่อนโหลดโค้ดใดๆ (เช่น ใช้ SQLite ในหน่วยความจำ)
 preload = ["./tests/setup.ts"]
-# หาเทสเฉพาะใน tests/ (ไม่หยิบสำเนาใน dist/ ที่ bun run build คัดลอกไว้)
-root = "tests"

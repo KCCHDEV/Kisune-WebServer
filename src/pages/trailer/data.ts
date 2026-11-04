@@ -25,7 +25,7 @@ export const GET = async ({ request }: { request: Request }) => {
       cached: routes.filter((r) => r.cache).length,
       sample: routes.slice(0, 40).map((r) => ({ method: r.method, path: r.path, file: r.file, kind: r.kind, cache: r.cache })),
     },
-    examples: examples.map(({ icon, title, desc, tags }) => ({ icon, title, desc, tags })),
+    examples: examples.map(({ title, desc, tags }) => ({ icon: '', title, desc, tags })),
     cacheMB: Math.round(cache.maxBytes / 1024 / 1024),
     compression: await compression(origin),
   }

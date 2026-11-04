@@ -6,10 +6,12 @@ export const cache = 300 // cache ทั้งหน้า 300 วินาท�
 
 const MAX = '5m'
 
+export const metadata = { title: "อัปโหลดไฟล์" }
+
 export default function UploadExample() {
   return (
     <Example
-      title="📤 อัปโหลดไฟล์"
+      title="อัปโหลดไฟล์"
       desc="t.File() ตรวจขนาดให้ก่อนถึง handler แล้วอ่านไฟล์ด้วย Web API มาตรฐาน (File / Blob)"
       file={import.meta.path}
     >

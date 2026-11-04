@@ -4,12 +4,14 @@ import { Example, Card, Button } from '@components'
 
 export const DEMO_PASSWORD = 'elysia'
 
+export const metadata = { title: "Login + Cookie + Guard" }
+
 export default function AuthExample({ cookie }: RouteContext) {
   const user = cookie.session?.value as string | undefined
 
   return (
     <Example
-      title="🔐 Login + Cookie + Guard"
+      title="Login + Cookie + Guard"
       desc="หน้า /examples/auth/dashboard ถูกกันด้วย _guard.ts ถ้ายังไม่ login จะถูกส่งกลับมาหน้านี้"
       file={import.meta.path}
       related={[`${import.meta.dir}/dashboard/_guard.ts`, `${import.meta.dir}/dashboard/index.tsx`]}

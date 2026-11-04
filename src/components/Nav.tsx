@@ -1,13 +1,9 @@
+import { memo } from '@core/jsx'
 import Logo from './Logo'
 
-const links = [
-  { href: '/', label: 'หน้าแรก' },
-  { href: '/examples', label: 'ตัวอย่าง' },
-  { href: '/benchmark', label: 'ทดสอบความเร็ว' },
-  { href: '/about', label: 'โครงสร้าง' },
-]
+import { navLinks as links } from '../lib/nav.gen'
 
-export default function Nav({ path }: { path: string }) {
+export default memo(function Nav({ path }: { path: string }) {
   return (
     <header class="nav">
       <div class="container nav-inner">
@@ -43,4 +39,4 @@ export default function Nav({ path }: { path: string }) {
       </div>
     </header>
   )
-}
+}, (p) => p.path)

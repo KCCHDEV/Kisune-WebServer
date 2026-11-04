@@ -1,16 +1,17 @@
 // /users
 import { defineRoute, t } from '@core/route'
-import { Layout, Card, Button, UserRow, PageHeader } from '@components'
+import { Card, Button, UserRow, PageHeader } from '@components'
 import { users } from '../../lib/db'
+
+export const metadata = { title: 'ผู้ใช้', path: '/users' }
 
 export default function UsersPage() {
   const list = users.all()
 
   return (
-    <Layout title="ผู้ใช้" path="/users">
+    <>
       <PageHeader
-        eyebrow="ตัวอย่าง · CRUD + SQLite"
-        title="🗃️ ผู้ใช้"
+        title="ผู้ใช้"
         lead="เพิ่ม/ลบด้วย htmx ข้อมูลเก็บใน bun:sqlite · มี REST API คู่กันที่ /api/users"
         back={{ href: '/examples', label: 'ตัวอย่างทั้งหมด' }}
       />
@@ -33,7 +34,7 @@ export default function UsersPage() {
       <ul id="user-list" class="list">
         {list.map((u) => <UserRow user={u} />)}
       </ul>
-    </Layout>
+    </>
   )
 }
 

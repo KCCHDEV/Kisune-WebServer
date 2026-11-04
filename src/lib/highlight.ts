@@ -2,7 +2,7 @@
  * Syntax highlight แบบเบาๆ สำหรับโชว์โค้ดในหน้าเว็บ (TS/TSX และ shell)
  * escape ทุกชิ้นก่อนห่อด้วย <span> — ผลลัพธ์จึงเป็น HTML ที่ปลอดภัย ใช้กับตัวแปรชื่อขึ้นต้นด้วย safe ได้
  */
-import { Html } from '@kitajs/html'
+import { Html, type SafeHtml } from '@core/jsx'
 
 export type Lang = 'ts' | 'sh'
 
@@ -19,7 +19,7 @@ const SH = /(?<com>#[^\n]*)|(?<str>'[^'\n]*'|"[^"\n]*")|(?<flag>\s--?[\w-]+)|(?<
 
 const span = (cls: string, text: string) => `<span class="tok-${cls}">${Html.escapeHtml(text)}</span>`
 
-export function highlight(code: string, lang: Lang = 'ts'): string {
+export function highlight(code: string, lang: Lang = 'ts'): SafeHtml {
   const re = lang === 'sh' ? SH : TS
   let out = ''
   let last = 0

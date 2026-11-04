@@ -3,10 +3,12 @@ import { Example, Card } from '@components'
 
 export const cache = 300 // cache ทั้งหน้า 300 วินาที
 
+export const metadata = { title: "Server-Sent Events" }
+
 export default function SseExample() {
   return (
     <Example
-      title="📡 Server-Sent Events"
+      title="Server-Sent Events"
       desc="เซิร์ฟเวอร์ push HTML ชิ้นเล็กๆ มาทุกวินาทีผ่าน connection เดียว ฝั่ง browser ไม่ต้องเขียน JavaScript"
       file={import.meta.path}
       related={[`${import.meta.dir}/stream.ts`]}

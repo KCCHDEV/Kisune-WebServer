@@ -1,6 +1,10 @@
 {
   "compilerOptions": {
-    "lib": ["ESNext", "DOM"],
+    "lib": [
+      "ESNext",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "target": "ESNext",
     "module": "Preserve",
     "moduleResolution": "bundler",
@@ -9,17 +13,29 @@
     "noEmit": true,
     "strict": true,
     "skipLibCheck": true,
-    "types": ["bun"],
-
+    "types": [
+      "bun"
+    ],
     "jsx": "react-jsx",
-    "jsxImportSource": "@kitajs/html",
-    "plugins": [{ "name": "@kitajs/ts-html-plugin" }],
-
+    "jsxImportSource": "@core/jsx",
     "paths": {
-      "@core/*": ["./core/*"],
-      "@components": ["./src/components/index.ts"],
-      "@components/*": ["./src/components/*"]
+      "@core/*": [
+        "./core/*"
+      ],
+      "@components": [
+        "./src/components/index.ts"
+      ],
+      "@components/*": [
+        "./src/components/*"
+      ]
     }
   },
-  "include": ["index.tsx", "core", "src", "tests", "scripts", "trailer", "tutorial"]
+  "include": [
+    "index.tsx",
+    "core",
+    "src",
+    "tests",
+    "scripts",
+    "trailer"
+  ]
 }

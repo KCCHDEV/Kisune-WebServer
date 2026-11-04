@@ -1,8 +1,10 @@
 // GET /examples/routing/:id  — อ่าน params และ query
-import { defineRoute, t } from '@core/route'
+import { defineRoute, t, type Metadata } from '@core/route'
 import { Example, Card } from '@components'
 
 export const cache = 60 // cache ทั้งหน้า 60 วินาที (แยกตาม URL รวม query)
+
+export const generateMetadata = ({ params }: { params: { id: string } }): Metadata => ({ title: `/examples/routing/${params.id}` })
 
 export const GET = defineRoute({
   params: t.Object({ id: t.String() }),
@@ -11,7 +13,7 @@ export const GET = defineRoute({
     tab: t.Optional(t.String()),
   }),
   handler: ({ params, query, path }) => (
-    <Example title={`🧭 /examples/routing/${params.id}`} desc="ค่าจาก URL ถูกแยกและตรวจชนิดให้แล้ว" file={import.meta.path}>
+    <Example title={`/examples/routing/${params.id}`} desc="ค่าจาก URL ถูกแยกและตรวจชนิดให้แล้ว" file={import.meta.path}>
       <Card>
         <dl class="dl">
           <dt>path</dt><dd><code safe>{decodeURIComponent(path)}</code></dd>

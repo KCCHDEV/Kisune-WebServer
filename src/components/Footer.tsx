@@ -1,3 +1,4 @@
+import { memo } from '@core/jsx'
 import Logo from './Logo'
 
 const columns = [
@@ -26,7 +27,7 @@ const columns = [
   },
 ]
 
-export default function Footer() {
+export default memo(function Footer() {
   return (
     <footer class="footer">
       <div class="container footer-inner" preload>
@@ -35,7 +36,7 @@ export default function Footer() {
             <Logo size={24} />
             <span class="brand-name">Kitsune</span>
           </a>
-          <p class="muted">ว่องไว แสนกล ครบในตัวเดียว · Bun + Elysia + htmx backend และ frontend ในโปรเจกต์เดียว</p>
+          <p class="muted">ว่องไว แสนกล ครบในตัวเดียว · framework และ JavaScript ฝั่ง browser เขียนเองทั้งหมด</p>
         </div>
         {columns.map((c) => (
           <div class="footer-col">
@@ -48,14 +49,6 @@ export default function Footer() {
           </div>
         ))}
       </div>
-      <div class="container footer-bottom">
-        <span>
-          © {new Date().getFullYear()} <strong>Yurachi Studio</strong> · MIT License
-        </span>
-        <a href="https://github.com/KCCHDEV/Kisune-WebServer" target="_blank" rel="noopener" hx-boost="false">
-          GitHub ↗
-        </a>
-      </div>
     </footer>
   )
-}
+})

@@ -5,8 +5,8 @@
  *
  * env:  NO_COLOR=1 ปิดสี · FORCE_COLOR=1 บังคับสี · LOG_STATIC=1 แสดงไฟล์ /public · LOG_BENCH=1 แสดง /api/bench/* · LOG=0 ปิด request log
  */
-import { Elysia, StatusMap } from 'elysia'
-import { unsignCookie } from 'elysia/utils'
+import type { App } from './server'
+import { unsign } from './cookie'
 import type { LoadedRoute } from './router'
 import { cache } from './cache'
 
@@ -73,12 +73,11 @@ export function printBanner({ name, mode, port, routes }: BannerOptions) {
   console.log()
   console.log(rule())
   console.log(
-    `  ${c.bold(c.white(name))}  ${c.gray('·')}  ${mode.startsWith('production') ? c.green(mode) : c.yellow(mode)}  ${c.gray('·')}  ${c.gray(`Bun ${Bun.version}`)}  ${c.gray('·')}  ${c.violet('Yurachi Studio')}`,
+    `  ${c.bold(c.white(name))}  ${c.gray('·')}  ${mode.startsWith('production') ? c.green(mode) : c.yellow(mode)}  ${c.gray('·')}  ${c.gray(`Bun ${Bun.version}`)}`,
   )
-  const has = (path: string) => routes.some((r) => r.path === path)
   console.log(row('เว็บ', link()))
-  if (has('/examples')) console.log(row('ตัวอย่าง', link('/examples')))
-  if (has('/benchmark')) console.log(row('ทดสอบ', link('/benchmark')))
+  console.log(row('ตัวอย่าง', link('/examples')))
+  console.log(row('ทดสอบ', link('/benchmark')))
   console.log(row('API doc', link('/openapi')))
   console.log(row('cache', `${c.white(Math.round(cache.maxBytes / 1024 / 1024))} MB ${c.gray('(in-memory LRU · ตั้งด้วย CACHE_MAX_MB)')}`))
   console.log(
@@ -129,7 +128,7 @@ export function printLogHeader() {
     `  ${c.gray('ชนิด:')} ${c.pink('htmx')} ${c.gray('= อัปเดตบางส่วน')} ${sep} ${c.cyan('nav')} ${c.gray('= เปลี่ยนหน้า (hx-boost)')} ${sep} ${c.magenta('api')}`,
   )
   console.log(`  ${c.green('cache')} ${c.gray('= ตอบจาก cache · ⚡60s ในตาราง route = cache ทั้งหน้า 60 วินาที')}`)
-  console.log(`  ${c.gray('ซ่อน /public, /vendor และ /api/bench อยู่ (LOG_STATIC=1 / LOG_BENCH=1 เพื่อแสดง)')}`)
+  console.log(`  ${c.gray('ซ่อน /public และ /api/bench อยู่ (LOG_STATIC=1 / LOG_BENCH=1 เพื่อแสดง)')}`)
   console.log(rule())
   console.log()
 }
@@ -166,74 +165,98 @@ function fmtPath(path: string, query: string) {
   return c.bold(c.white(path)) + (query ? c.gray(query) : '')
 }
 
-/** หาสถานะจริงของ response (Response, status(...), หรือ set.status) */
-function statusOf(set: { status?: number | string }, value: unknown): number {
-  if (value instanceof Response) return value.status
-  if (value && typeof value === 'object' && 'code' in value && typeof value.code === 'number') return value.code
-  const s = set.status ?? 200
-  return typeof s === 'number' ? s : ((StatusMap as Record<string, number>)[s] ?? 200)
-}
-
 /** อ่านชื่อผู้ใช้จาก cookie session — แสดงเฉพาะที่ลายเซ็นถูกต้อง */
-async function userOf(cookie: string | null, secret: string): Promise<string | null> {
+function userOf(cookie: string | null, secret: string): string | null {
   const raw = /(?:^|;\s*)session=([^;]+)/.exec(cookie ?? '')?.[1]
   if (!raw) return null
-  const value = await unsignCookie(decode(raw), secret)
+  const value = unsign(decode(raw), secret)
   return value === false ? null : value
 }
 
-type Pending = { t0: number; method: string; url: string; kind: string; cookie: string | null }
+/**
+ * log ทุก request แบบไม่ให้ช้าลง: console.log ทีละบรรทัดแพงมาก (บน Windows เป็นมิลลิวินาทีต่อบรรทัด) จึง
+ *  - เก็บเป็นชุด แล้วเขียนครั้งเดียวทุก ~50ms
+ *  - ถ้ายิงถี่เกิน (เช่นตอนโหลดเทส) แสดงแค่ส่วนหนึ่งแล้วสรุปจำนวนที่ข้าม — ไม่เสียเวลาแม้แต่อ่าน header ของ request ที่ข้าม
+ */
+const MAX_LINES_PER_WINDOW = 25
+const WINDOW_MS = 100
+const FLUSH_MS = 50
 
-export function requestLogger({ secret }: { secret: string }) {
+type Rec = { clock: string; method: string; status: number; ms: number; url: string; kind: string; hit: boolean; cookie: string | null; id?: string; ip?: string }
+
+/** LOG_FORMAT=json → บรรทัดละ 1 JSON (ส่งเข้า Loki / Datadog / CloudWatch ได้ตรงๆ) */
+const JSON_LOG = process.env.LOG_FORMAT === 'json'
+
+export const requestLogger = ({ secret }: { secret: string }) => (app: App) => {
   const showStatic = process.env.LOG_STATIC === '1'
   const showBench = process.env.LOG_BENCH === '1'
-  const pending = new WeakMap<Request, Pending>()
 
-  return new Elysia({ name: 'request-logger' })
-    // เก็บข้อมูลไว้ตั้งแต่ request เข้า — หลังส่ง response แล้ว Bun อาจคืน header ไปแล้ว
-    .onRequest(({ request }) => {
-      const h = request.headers
-      const path = new URL(request.url).pathname
-      pending.set(request, {
-        t0: performance.now(),
-        method: request.method,
-        url: request.url,
-        cookie: h.get('cookie'),
-        kind: path.startsWith('/api')
-          ? c.magenta('api')
-          : h.get('upgrade') === 'websocket'
-            ? c.cyan('ws')
-            : h.get('hx-boosted')
-              ? c.cyan('nav')
-              : h.get('hx-request')
-                ? c.pink('htmx')
-                : '',
-      })
+  let queue: Rec[] = []
+  let skipped = 0
+  let windowStart = 0
+  let inWindow = 0
+  let timer: ReturnType<typeof setTimeout> | undefined
+
+  const line = (r: Rec) => {
+    if (JSON_LOG) {
+      const u = new URL(r.url)
+      return JSON.stringify({ time: new Date().toISOString(), level: r.status >= 500 ? 'error' : r.status >= 400 ? 'warn' : 'info', method: r.method, path: u.pathname, query: u.search || undefined, status: r.status, ms: +r.ms.toFixed(3), id: r.id, ip: r.ip, cache: r.hit || undefined })
+    }
+    const url = new URL(r.url)
+    const user = userOf(r.cookie, secret)
+    return [
+      c.gray(r.clock),
+      methodBadge(r.method),
+      fmtStatus(r.status),
+      fmtDuration(r.ms),
+      ' ' + fmtPath(decode(url.pathname), decode(url.search)),
+      r.kind && ' ' + r.kind,
+      r.hit ? ' ' + c.green('cache') : '',
+      user ? ' ' + c.yellow(user) : '',
+    ]
+      .filter(Boolean)
+      .join(' ')
+  }
+
+  const flush = () => {
+    timer = undefined
+    const lines = queue.map(line)
+    if (skipped) lines.push(c.gray(`  … ข้าม ${skipped.toLocaleString()} request (ยิงถี่เกินกว่าจะแสดงทั้งหมด)`))
+    queue = []
+    skipped = 0
+    if (lines.length) console.log(lines.join('\n'))
+  }
+
+  app.onResponse((ctx, response) => {
+    const path = ctx.path
+    if (!showStatic && (path.startsWith('/public/') || path.startsWith('/__dev/') || path === '/healthz' || path === '/readyz' || path === '/metrics')) return
+    if (!showBench && path.startsWith('/api/bench/')) return
+
+    const now = performance.now()
+    if (now - windowStart > WINDOW_MS) {
+      windowStart = now
+      inWindow = 0
+    }
+    if (++inWindow > MAX_LINES_PER_WINDOW) {
+      skipped++
+      if (!timer) timer = setTimeout(flush, FLUSH_MS)
+      return
+    }
+
+    const h = ctx.request.headers // อ่านตอนนี้ (หลังตอบแล้ว Bun อาจคืน header ไป)
+    queue.push({
+      clock: clock(),
+      method: ctx.request.method,
+      status: response.status,
+      ms: (Bun.nanoseconds() - ctx.t0) / 1e6,
+      url: ctx.request.url,
+      kind: path.startsWith('/api') ? c.magenta('api') : h.get('hx-boosted') ? c.cyan('nav') : h.get('hx-request') ? c.pink('htmx') : '',
+      hit: response.headers.get('x-cache') === 'HIT',
+      cookie: h.get('cookie'),
+      ...(JSON_LOG ? { id: ctx.id, ip: ctx.ip } : {}),
     })
-    .onAfterResponse({ as: 'global' }, async ({ request, set, responseValue, path }) => {
-      if (!showStatic && (path.startsWith('/public/') || path.startsWith('/vendor/'))) return
-      if (!showBench && path.startsWith('/api/bench/')) return
-      const req = pending.get(request)
-      if (!req) return
+    if (!timer) timer = setTimeout(flush, FLUSH_MS)
+  })
 
-      const ms = performance.now() - req.t0
-      const url = new URL(req.url)
-      const user = await userOf(req.cookie, secret)
-      const hit = responseValue instanceof Response && responseValue.headers.get('x-cache') === 'HIT'
-
-      console.log(
-        [
-          c.gray(clock()),
-          methodBadge(req.method),
-          fmtStatus(statusOf(set, responseValue)),
-          fmtDuration(ms),
-          ' ' + fmtPath(decode(url.pathname), decode(url.search)),
-          req.kind && ' ' + req.kind,
-          hit ? ' ' + c.green('cache') : '',
-          user ? ' ' + c.yellow(user) : '',
-        ]
-          .filter(Boolean)
-          .join(' '),
-      )
-    })
+  process.on('exit', flush)
 }

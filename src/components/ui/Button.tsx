@@ -1,7 +1,7 @@
-import type { PropsWithChildren } from '@kitajs/html'
+import type { PropsWithChildren } from '@core/jsx'
 
 type Props = PropsWithChildren<
-  JSX.HtmlButtonTag & {
+  Record<string, any> & {
     variant?: 'primary' | 'ghost' | 'danger'
   }
 >

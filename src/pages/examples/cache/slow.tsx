@@ -13,8 +13,11 @@ export const POST = async () => {
 
   return (
     <div class={fromCache ? 'alert alert-ok' : 'alert'}>
-      <strong>{fromCache ? '⚡ จาก cache' : '🐢 คำนวณใหม่'}</strong>{' '}
+      <strong>{fromCache ? 'จาก cache' : 'คำนวณใหม่'}</strong>{' '}
       <span safe>{`ใช้ ${took} · ผลลัพธ์ ${value} · หมดอายุใน ${cache.ttl('demo:slow')} วินาที`}</span>
     </div>
   )
 }
+
+/** ตอบเป็นชิ้นส่วน/ไฟล์ — ไม่ถูกครอบด้วย _layout.tsx */
+export const layout = false

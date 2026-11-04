@@ -1,6 +1,6 @@
 // /benchmark — หน้าทดสอบความเร็ว
 import { defineRoute, t } from '@core/route'
-import { Layout, Card, Button, BenchBars, CodeBlock, Source, PageHeader } from '@components'
+import { Card, Button, BenchBars, CodeBlock, Source, PageHeader } from '@components'
 import { runInProcess, serverInfo } from '../../lib/bench'
 import { asset } from '../../lib/asset'
 
@@ -25,27 +25,28 @@ bunx autocannon -c 100 -d 10 http://localhost:3000/api/bench/text
 oha -c 100 -z 10s http://localhost:3000/api/bench/text
 `
 
+export const metadata = { title: 'ทดสอบความเร็ว', path: '/benchmark' }
+
 export default function BenchmarkPage() {
   const info = serverInfo()
 
   return (
-    <Layout title="ทดสอบความเร็ว" path="/benchmark">
+    <>
       <PageHeader
-        eyebrow="Benchmark"
-        title="⚡ ทดสอบความเร็ว"
+        title="ทดสอบความเร็ว"
         lead="วัดความเร็วของเซิร์ฟเวอร์นี้ 3 แบบ ตั้งแต่ตัว framework ล้วนๆ จนถึงยิง HTTP จริง"
       />
 
       <dl class="info-grid">
         <div><dt>Bun</dt><dd safe>{info.bun}</dd></div>
-        <div><dt>Elysia</dt><dd safe>{info.elysia}</dd></div>
+        <div><dt>Framework</dt><dd safe>{info.core}</dd></div>
         <div><dt>ระบบ</dt><dd safe>{info.platform}</dd></div>
         <div><dt>CPU</dt><dd safe>{`${info.cpu} (${info.cores} cores)`}</dd></div>
         <div><dt>หน่วยความจำ</dt><dd>{info.memoryMB} MB</dd></div>
         <div><dt>โหมด</dt><dd safe>{info.mode}</dd></div>
       </dl>
 
-      <Card title="1 · In-process: ความเร็วของ Elysia ล้วนๆ">
+      <Card title="1 · In-process: ความเร็วของ Kitsune ล้วนๆ">
         <p class="muted">
           สร้าง <code>Request</code> แล้วส่งเข้า <code>app.handle()</code> ตรงๆ ไม่ผ่าน TCP เลยเห็นต้นทุนของ router,
           validation และ handler อย่างเดียว
@@ -160,7 +161,7 @@ export default function BenchmarkPage() {
 
       <Source file={import.meta.path} />
       <script src={asset('/public/bench.js')}></script>
-    </Layout>
+    </>
   )
 }
 

@@ -29,8 +29,7 @@ describe('API', () => {
 
   it('guard กัน /api/admin ถ้าไม่มี key', async () => {
     expect((await get('/api/admin/stats')).status).toBe(401)
-    const key = process.env.ADMIN_KEY ?? 'dev-secret' // ค่าจาก .env ถ้ามี
-    expect((await get('/api/admin/stats', { headers: { 'x-api-key': key } })).status).toBe(200)
+    expect((await get('/api/admin/stats', { headers: { 'x-api-key': 'dev-secret' } })).status).toBe(200)
   })
 
   it('ไม่พบ route ได้ 404 JSON', async () => {
@@ -95,11 +94,37 @@ describe('ความเร็ว: cache + บีบอัด', () => {
     const css = await get('/public/style.css?v=1')
     expect(css.status).toBe(200)
     expect(css.headers.get('cache-control')).toContain('immutable')
-    expect((await get('/vendor/htmx.js')).status).toBe(200)
-    expect((await get('/vendor/nope.js')).status).toBe(404)
+    expect((await get('/public/kit.js')).status).toBe(200)
+    expect((await get('/public/nope.js')).status).toBe(404)
   })
 
   it('กัน path traversal ออกนอกโฟลเดอร์ public', async () => {
     expect((await get('/public/..%2Fpackage.json')).status).toBe(404)
+  })
+})
+
+describe('layout + loader + metadata', () => {
+  it('loader + generateMetadata ตั้ง title/description ให้ layout', async () => {
+    const html = await (await get('/docs/layouts')).text()
+    expect(html).toContain('<title>Layouts · Kitsune</title>')
+    expect(html).toContain('content="_layout.tsx ครอบทุกหน้า')
+    expect(html).toContain('<h1>Layouts</h1>')
+  })
+
+  it('metadata ของ layout เป็นค่าเริ่มต้น หน้าทับได้', async () => {
+    const html = await (await get('/docs')).text()
+    expect(html).toContain('<title>เอกสาร · Kitsune</title>')
+    expect(html).toContain('content="เอกสาร Kitsune"')
+  })
+
+  it('layout ซ้อนกัน: นอกสุดเป็น html, ชั้นในอยู่ใน main', async () => {
+    const html = await (await get('/docs/guides')).text()
+    expect(html.startsWith('<!doctype html>') || html.startsWith('<html')).toBe(true)
+    expect(html.indexOf('<main')).toBeLessThan(html.indexOf('>คู่มือ<'))
+    expect(html).toContain('<title>คู่มือ · Kitsune</title>')
+  })
+
+  it('loader เรียก notFound() ได้ 404', async () => {
+    expect((await get('/docs/nope')).status).toBe(404)
   })
 })

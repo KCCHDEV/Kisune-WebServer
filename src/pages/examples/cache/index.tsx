@@ -18,10 +18,12 @@ const list = await cache.remember('users:all', 30, () => db.query(...).all())
 export const cache = 60
 `
 
+export const metadata = { title: "In-memory cache" }
+
 export default function CacheExample() {
   return (
     <Example
-      title="🧠 In-memory cache"
+      title="In-memory cache"
       desc="cache แบบ Redis อยู่ในตัวแอพ: TTL, LRU, incr, remember และจำกัดหน่วยความจำ 128 MB เป็นค่าเริ่มต้น (CACHE_MAX_MB)"
       file={import.meta.path}
       related={[`${import.meta.dir}/slow.tsx`, `${import.meta.dir}/keys.tsx`, `${process.cwd()}/core/cache.ts`]}
@@ -60,7 +62,7 @@ export default function CacheExample() {
         <CodeBlock label="ตัวอย่างโค้ด" code={usage} />
         <p class="muted small">
           ตอนนี้ใช้กับ: รายชื่อผู้ใช้ (ล้างเมื่อเพิ่ม/ลบ), ผลค้นหาสินค้า, ไฟล์ static ที่บีบอัดแล้ว และทุกหน้าที่มี{' '}
-          <code>export const cache</code> (ดู ⚡ ในตาราง route ตอนเปิดเซิร์ฟเวอร์)
+          <code>export const cache</code> (ดู __KEEP__ ในตาราง route ตอนเปิดเซิร์ฟเวอร์)
         </p>
       </Card>
     </Example>

@@ -1,14 +1,15 @@
 /**
- * วัดความเร็ว Elysia แบบ in-process: ยิง Request เข้า app.handle() ตรงๆ ไม่ผ่าน network
- * ตัวเลขนี้ = ต้นทุนของ router + validation + handler + สร้าง Response จริงๆ ของ Elysia
+ * วัดความเร็ว Kitsune แบบ in-process: ยิง Request เข้า app.handle() ตรงๆ ไม่ผ่าน network
+ * ตัวเลขนี้ = ต้นทุนของ router + validation + handler + สร้าง Response จริงๆ ของ Kitsune
  * (เครื่องเดียวกันถ้ายิงผ่าน HTTP จะได้น้อยกว่านี้ เพราะมีต้นทุน TCP/HTTP parsing เพิ่ม)
  */
-import { Elysia, t } from 'elysia'
+import { App } from '@core/server'
+import { t } from '@core/schema'
 import { cpus, platform, arch } from 'node:os'
 
-const mini = new Elysia()
-  .get('/text', () => 'Hello, Elysia!')
-  .get('/json', () => ({ message: 'Hello, Elysia!', ok: true }))
+const mini = new App()
+  .get('/text', () => 'Hello, Kitsune!')
+  .get('/json', () => ({ message: 'Hello, Kitsune!', ok: true }))
   .get('/users/:id', ({ params }) => ({ id: params.id }), { params: t.Object({ id: t.Numeric() }) })
   .post('/validate', ({ body }) => ({ hello: body.name }), {
     body: t.Object({ name: t.String({ minLength: 1 }), age: t.Number({ minimum: 0 }) }),
@@ -44,7 +45,7 @@ export async function runInProcess(n = 50_000): Promise<BenchResult[]> {
     if (check.status !== 200) throw new Error(`bench ${c.route} ตอบ ${check.status}`)
 
     // warm up ให้ JIT ทำงานก่อนจับเวลา
-    for (let i = 0; i < 2_000; i++) await mini.handle(c.make())
+    for (let i = 0; i < Math.min(2_000, n / 5); i++) await mini.handle(c.make())
 
     const start = Bun.nanoseconds()
     for (let i = 0; i < n; i++) await mini.handle(c.make())
@@ -67,7 +68,7 @@ export async function runInProcess(n = 50_000): Promise<BenchResult[]> {
 export function serverInfo() {
   return {
     bun: Bun.version,
-    elysia: (require('elysia/package.json') as { version: string }).version,
+    core: 'Kitsune ' + (require('../../package.json') as { version: string }).version,
     platform: `${platform()} ${arch()}`,
     cpu: cpus()[0]?.model.trim() ?? 'unknown',
     cores: cpus().length,

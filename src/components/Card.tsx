@@ -1,4 +1,4 @@
-import type { PropsWithChildren } from '@kitajs/html'
+import type { PropsWithChildren } from '@core/jsx'
 
 export default function Card({ title, children }: PropsWithChildren<{ title?: string }>) {
   return (

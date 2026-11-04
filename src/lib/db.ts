@@ -9,12 +9,12 @@ export const db = new Database(process.env.DB_FILE ?? 'data.sqlite', { create: t
 // ตั้งค่าให้เร็ว: WAL อ่าน/เขียนพร้อมกันได้ · NORMAL ไม่ต้องรอ fsync ทุก commit (ยังปลอดภัยกับ WAL)
 // เก็บตารางชั่วคราวในแรม · cache หน้า DB 64MB · อ่านไฟล์ผ่าน mmap 256MB
 db.exec(`
+  PRAGMA busy_timeout = 5000; -- ต้องมาก่อน journal_mode: หลาย process เปิดไฟล์พร้อมกันตอนเริ่ม จะรอคิวแทนที่จะ error 'database is locked'
   PRAGMA journal_mode = WAL;
   PRAGMA synchronous = NORMAL;
   PRAGMA temp_store = MEMORY;
   PRAGMA cache_size = -65536;
   PRAGMA mmap_size = 268435456;
-  PRAGMA busy_timeout = 5000;
 `)
 
 db.exec(`

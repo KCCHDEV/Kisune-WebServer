@@ -6,6 +6,7 @@
 import { watch } from 'node:fs'
 import { join } from 'node:path'
 import { generateComponents } from './components'
+import { broadcast } from './hmr'
 import { c, logEvent } from './logger'
 
 const RELOAD_FILE = join(import.meta.dir, 'reload.gen.ts') // ใช้ได้ทั้ง Windows/Unix
@@ -14,6 +15,14 @@ export async function setupDev() {
   // ไฟล์นี้ถูก import โดย index.tsx — เขียนทับเมื่อไหร่ bun --watch ก็รีสตาร์ท
   if (!(await Bun.file(RELOAD_FILE).exists())) await Bun.write(RELOAD_FILE, 'export default 0\n')
   await import(RELOAD_FILE)
+
+  // public/: .css เปลี่ยนสไตล์สด ๆ · ไฟล์อื่น (js/รูป) รีโหลดหน้า
+  let hmrTimer: Timer | undefined
+  watch('public', { recursive: true }, (_event, file) => {
+    if (!file) return
+    clearTimeout(hmrTimer)
+    hmrTimer = setTimeout(() => broadcast(file.endsWith('.css') ? 'css' : 'reload'), 50)
+  })
 
   let timer: Timer | undefined
   watch('src', { recursive: true }, (event, file) => {

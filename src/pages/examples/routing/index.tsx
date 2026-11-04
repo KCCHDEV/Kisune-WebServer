@@ -18,10 +18,12 @@ const demos = [
   '/examples/routing/files/docs/2026/report.pdf',
 ]
 
+export const metadata = { title: "Routing ตามไฟล์" }
+
 export default function RoutingExample() {
   return (
     <Example
-      title="🧭 Routing ตามไฟล์"
+      title="Routing ตามไฟล์"
       desc="ไม่ต้องลงทะเบียน route ที่ไหน ตำแหน่งไฟล์คือ URL"
       file={import.meta.path}
       related={[

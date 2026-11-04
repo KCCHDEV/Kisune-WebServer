@@ -5,7 +5,7 @@
  *   WORKERS=4 bun run start:cluster
  *
  * ใช้ได้บน Linux (kernel แจกงานให้ทุก process เอง) · macOS/Windows ไม่รองรับ reusePort จะรันแบบ process เดียว
- * หมายเหตุ: แต่ละ worker มี in-memory cache ของตัวเอง ถ้าต้องการ cache ร่วมกันให้ใช้ Redis
+ * หลาย worker: response cache ใช้ SQLite ร่วมกัน (CACHE_STORE=sqlite ตั้งให้เอง) เพื่อให้ revalidateTag/Path มีผลทุก worker · cache แบบ cache.set() ในโค้ดยังแยกต่อ worker
  */
 import { cpus } from 'node:os'
 
@@ -18,7 +18,7 @@ if (!supported) {
 
 const workers = Array.from({ length: count }, (_, i) =>
   Bun.spawn(['bun', 'index.tsx'], {
-    env: { ...process.env, NODE_ENV: 'production', REUSE_PORT: count > 1 ? '1' : '', WORKER_ID: String(i), WORKERS: String(count) },
+    env: { ...process.env, NODE_ENV: 'production', CACHE_STORE: process.env.CACHE_STORE ?? (count > 1 ? 'sqlite' : ''), REUSE_PORT: count > 1 ? '1' : '', WORKER_ID: String(i), WORKERS: String(count) },
     stdout: 'inherit',
     stderr: 'inherit',
   }),

@@ -1,5 +1,5 @@
 // ws://host/examples/websocket/socket — ข้อความของทุกคนส่งผ่าน topic "chat"
-import { Html } from '@kitajs/html'
+import { Html } from '@core/jsx'
 import { defineSocket, t } from '@core/route'
 
 const ROOM = 'chat'

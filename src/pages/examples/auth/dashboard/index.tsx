@@ -2,9 +2,11 @@
 import type { RouteContext } from '@core/route'
 import { Example, Card, Button } from '@components'
 
+export const metadata = { title: "Dashboard" }
+
 export default function Dashboard({ user, cookie }: RouteContext) {
   return (
-    <Example title="🔐 Dashboard" desc="หน้านี้เห็นได้เฉพาะคนที่ login แล้ว" file={import.meta.path}>
+    <Example title="Dashboard" desc="หน้านี้เห็นได้เฉพาะคนที่ login แล้ว" file={import.meta.path}>
       <Card title={`สวัสดี ${user}`}>
         <p>
           ค่า <code>user</code> มาจาก <code>derive</code> ใน <code>_guard.ts</code> ส่งต่อมาให้ทุกหน้าในโฟลเดอร์นี้
