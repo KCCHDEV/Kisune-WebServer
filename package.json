@@ -1,6 +1,6 @@
 {
   "name": "kitsune",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Kitsune — ว่องไว แสนกล ครบในตัวเดียว · full-stack Bun (framework + JS ฝั่ง browser เขียนเองทั้งหมด)",
   "type": "module",
   "scripts": {
