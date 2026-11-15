@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07090f">
+  <meta name="description" content="Yurachi Hosting เช่าเซิร์ฟเวอร์คิดตามเวลาจริง ดูราคา คำนวณค่าใช้จ่าย และเริ่มใช้งานผ่าน Discord">
+  <title>Yurachi Hosting — เปิดเมื่อใช้ จ่ายตามเวลา</title>
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Yurachi Studio">
+  <meta property="og:title" content="Yurachi Hosting — เปิดเมื่อใช้ จ่ายตามเวลา">
+  <meta property="og:description" content="เช่าเซิร์ฟเวอร์คิดตามเวลาจริง ดูแพ็กเกจ คำนวณค่าใช้จ่าย และเริ่มใช้งานผ่าน Discord">
+  <meta property="og:url" content="https://yurachistudio.netlify.app/horari-hosting">
+  <meta property="og:image" content="https://yurachistudio.netlify.app/images/share-hosting.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Yurachi Hosting — Your server. Your schedule.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Yurachi Hosting — เปิดเมื่อใช้ จ่ายตามเวลา">
+  <meta name="twitter:description" content="เช่าเซิร์ฟเวอร์คิดตามเวลาจริง จัดการผ่าน Discord">
+  <meta name="twitter:image" content="https://yurachistudio.netlify.app/images/share-hosting.png">
+  <style>
+    :root{--ink:#172a35;--muted:#526772;--paper:#f4f6f2;--line:#dce3df;--mint:#a6f1cd;--teal:#006650;--orange:#f2b16b;--dark:#101d27;--radius:24px}
+    *{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:30px}body{margin:0;background:var(--paper);color:var(--ink);font-family:Tahoma,'Segoe UI',sans-serif;font-size:15px;line-height:1.75}a{color:inherit}button,input,select{font:inherit}button,a,input,select,summary{-webkit-tap-highlight-color:transparent}a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #d68628;outline-offset:5px}a{text-decoration:none}.wrap{max-width:1180px;margin:auto;padding:0 32px}.hero{position:relative;overflow:hidden;background:radial-gradient(ellipse at 78% 40%,#164b4c,transparent 55%),var(--dark);color:#f6fbf8}.hero canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.9}.hero:after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#101d27 5%,#101d27eb 29%,#101d2720 75%)}header,.hero-body,.hero-foot{position:relative;z-index:1}header{display:flex;align-items:center;justify-content:space-between;padding:28px 0;gap:24px}.brand{font-size:21px;font-weight:bold;letter-spacing:3px;display:flex;align-items:center;gap:12px}.brand-mark{display:grid;place-items:center;background:var(--mint);color:var(--dark);width:35px;height:35px;border-radius:10px;font-size:23px;letter-spacing:0}.brand small{display:block;font-size:9px;letter-spacing:2.4px;font-weight:normal;color:#a5b9c0;margin-top:-5px}nav{display:flex;gap:25px;align-items:center;font-size:13px;color:#cfdddd}.button{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:13px 21px;border:1px solid transparent;border-radius:12px;font-weight:bold;cursor:pointer;line-height:1.5}.primary{background:var(--mint);color:#132a25}.outline{border-color:#52646b;color:#edf7f1;background:#14262d80}.button:hover{filter:brightness(.94);transform:translateY(-1px)}.hero-body{padding:65px 0 85px;max-width:610px}.eyebrow{font-size:11px;letter-spacing:2px;font-weight:bold;text-transform:uppercase;color:var(--teal)}.hero .eyebrow{color:var(--mint);display:flex;align-items:center;gap:12px}.eyebrow:before{content:'';display:inline-block;width:24px;height:2px;background:currentColor;vertical-align:middle;margin-right:8px}.hero h1{font-size:clamp(38px,5.3vw,66px);line-height:1.32;letter-spacing:-2px;margin:24px 0}.hero h1 span{color:var(--mint)}.hero-body p{max-width:475px;color:#bdced0;font-size:16px;line-height:1.9}.actions{display:flex;flex-wrap:wrap;gap:12px;margin:28px 0 20px}.hero-note{font-size:12px;color:#a7c1bf;max-width:465px}.hero-foot{border-top:1px solid #ffffff20;display:grid;grid-template-columns:repeat(3,1fr);padding:23px 0 26px;gap:25px}.hero-foot strong{font-size:18px;display:block;color:var(--mint)}.hero-foot span{font-size:12px;color:#b2c7c9}.section{padding:76px 0}.section-head{display:flex;justify-content:space-between;align-items:end;gap:28px;margin-bottom:30px}h2{font-size:clamp(27px,3vw,37px);letter-spacing:-1px;line-height:1.45;margin:12px 0}h3{font-size:19px;line-height:1.55;margin:0 0 10px}.section-head p,.muted{color:var(--muted)}.section-head p{max-width:380px;margin:0;font-size:14px}.plans{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}.plan{background:white;border:1px solid var(--line);border-radius:var(--radius);padding:25px 22px;position:relative;display:flex;flex-direction:column}.plan.featured{background:#e6f5ed;border:1px solid #74bda0}.plan-index{color:#788a91;font-size:11px;letter-spacing:2px}.plan h3{font-size:22px;margin:13px 0 8px}.price{font-size:40px;font-weight:bold;line-height:1.3;letter-spacing:-1px}.price small{font-size:13px;font-weight:normal;letter-spacing:0;color:var(--muted)}.month{font-size:12px;color:var(--muted);margin:6px 0 23px}.specs{margin:0 0 24px;font-size:13px}.specs div{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #e4ebe7;gap:10px}.specs dt{color:var(--muted)}.specs dd{margin:0;font-weight:bold}.plan .button{background:#f3f6f3;color:var(--ink);border-color:var(--line);width:100%;font-size:13px;margin-top:auto}.featured .button{background:var(--teal);color:white;border-color:var(--teal)}.tag{position:absolute;top:22px;right:18px;color:var(--teal);background:#c8ebdb;border-radius:20px;font-size:10px;padding:3px 9px}.plan-extra{background:var(--dark);border-radius:var(--radius);color:white;padding:28px;display:flex;flex-direction:column;justify-content:center}.plan-extra .icon{font-size:32px;color:var(--mint)}.plan-extra p{font-size:13px;color:#bfd0d2}.plan-extra a{color:var(--mint);font-size:13px;font-weight:bold}.fine{font-size:12px;color:var(--muted);margin-top:20px}.calculator-section{background:#e9eeea;border-block:1px solid var(--line)}.calculator{display:grid;grid-template-columns:1.1fr 1fr;gap:50px;align-items:start}.controls{display:grid;grid-template-columns:1fr 1fr;gap:23px}.field{display:flex;flex-direction:column;gap:9px;font-size:13px;font-weight:bold}.field.wide{grid-column:1/-1}.field label{display:flex;align-items:center;justify-content:space-between;gap:10px}.field label span{color:var(--teal);font-size:15px}input[type=number],select{width:100%;background:white;border:1px solid #c3d1c9;padding:13px;border-radius:10px;color:var(--ink);min-height:48px}input[type=range]{width:100%;accent-color:var(--teal);cursor:pointer}.range-labels{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);font-weight:normal}.field small{font-size:11px;color:var(--muted);font-weight:normal}.estimate{background:white;border:1px solid #d3dfd7;border-radius:var(--radius);padding:30px}.estimate-label{font-size:12px;color:var(--muted)}.estimate-total{display:flex;align-items:baseline;gap:10px;margin:10px 0 23px}.estimate-total strong{font-size:53px;line-height:1.3;letter-spacing:-2px}.estimate-total span{font-size:14px;color:var(--muted)}.breakdown{margin:0}.breakdown div{display:flex;justify-content:space-between;gap:20px;padding:12px 0;border-top:1px solid var(--line);font-size:13px}.breakdown dt{color:var(--muted)}.breakdown dd{margin:0;font-weight:bold}.estimate .fine{font-size:11px;margin-bottom:0}.bonus{display:flex;gap:22px;align-items:center;background:#faf2e6;border:1px solid #e7d4b6;border-radius:16px;padding:22px 26px;margin-top:26px}.bonus strong{font-size:24px;white-space:nowrap;color:#8f520e}.bonus p{margin:0;color:#705736;font-size:13px}.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:26px;margin-top:36px}.step{border-top:1px solid #c5d7cc;padding-top:22px}.step-num{display:block;font-size:13px;letter-spacing:2px;color:var(--teal);margin-bottom:24px}.step p{font-size:13px;color:var(--muted)}.step a{font-size:12px;color:var(--teal);font-weight:bold;border-bottom:1px solid #a2cbb8}.discord-links{background:var(--dark);color:white;display:flex;align-items:center;justify-content:space-between;gap:28px;padding:30px;border-radius:var(--radius);margin-top:40px}.discord-links p{color:#bbcdd0;font-size:13px;margin:5px 0 0}.discord-links .actions{margin:0;flex-shrink:0}.faq-layout{display:grid;grid-template-columns:1fr 1.8fr;gap:65px}.faq{border-top:1px solid var(--line)}details{border-bottom:1px solid var(--line);padding:20px 0}summary{cursor:pointer;font-weight:bold;font-size:15px;list-style:none;padding-right:25px;position:relative}summary:after{content:'+';position:absolute;right:2px;color:var(--teal);font-size:22px;top:-5px}details[open] summary:after{content:'−'}details p{font-size:13px;color:var(--muted);margin:15px 20px 0 0}footer{border-top:1px solid var(--line);padding:28px 0 36px}.footer-inner{display:flex;justify-content:space-between;align-items:center;gap:25px;font-size:12px;color:var(--muted)}.footer-inner strong{color:var(--ink);letter-spacing:2px}.skip{position:absolute;left:20px;top:-100px;z-index:10;background:white;color:var(--ink);padding:10px}.skip:focus{top:10px}.error{color:#a13824;font-size:12px;min-height:20px;margin:8px 0 0}.noscript{padding:20px;background:#fff0d4;color:#493515}
+    @media(min-width:1500px){.hero canvas{opacity:.75}}@media(max-width:1000px){.plans{grid-template-columns:repeat(2,1fr)}.hero-body{max-width:570px}.hero:after{background:linear-gradient(90deg,#101d27 5%,#101d27dd 35%,#101d2740)}.steps{grid-template-columns:repeat(2,1fr)}.discord-links{align-items:start;flex-direction:column}.calculator{gap:26px}.faq-layout{gap:30px}nav{gap:16px}}@media(max-width:640px){.wrap{padding:0 20px}header{padding:22px 0}nav>a:not(.button){display:none}nav .button{font-size:11px;padding:10px 12px}.brand{font-size:17px;letter-spacing:2px}.brand small{font-size:8px}.hero-body{padding:50px 0 55px}.hero h1{font-size:42px;letter-spacing:-1px}.hero-body p{font-size:14px}.hero canvas{opacity:.35}.hero:after{background:linear-gradient(90deg,#101d27e8,#101d2740)}.hero-foot{gap:12px;grid-template-columns:1fr}.hero-foot>div{display:flex;align-items:baseline;gap:12px}.hero-foot strong{font-size:16px}.section{padding:52px 0}.section-head{display:block}.section-head p{margin-top:16px}.plans{gap:12px}.plan{padding:20px 15px;border-radius:18px}.plan h3{font-size:19px}.price{font-size:34px}.tag{position:static;align-self:start;order:-1;margin-bottom:10px}.plan.featured .plan-index{display:none}.specs{font-size:11px}.plan .button{font-size:11px;padding:12px 8px}.month{font-size:10px}.plan-extra{padding:20px 16px;border-radius:18px}.plan-extra h3{font-size:17px}.calculator{grid-template-columns:1fr}.estimate{padding:24px}.estimate-total strong{font-size:46px}.bonus{align-items:start;gap:16px;padding:20px}.bonus strong{font-size:20px}.steps{gap:26px 20px}.step h3{font-size:17px}.discord-links{padding:24px}.discord-links .actions{flex-wrap:wrap}.faq-layout{grid-template-columns:1fr;gap:20px}.footer-inner{align-items:start;flex-direction:column;gap:12px}}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.button:hover{transform:none}}
+    .featured .plan-index{visibility:hidden}
+    .hero{background:radial-gradient(ellipse at 75% 25%,#245c674f,transparent 60%),radial-gradient(ellipse at 90% 65%,#6639a34f,transparent 55%),#0b1722}
+    .hero:after{background:linear-gradient(90deg,#0b1722ed 0%,#0b1722ba 32%,#0b172220 65%,transparent 100%)}
+    @media(max-width:640px){.hero canvas{opacity:.65}.hero:after{background:linear-gradient(90deg,#0b1722de,#0b172250)}}
+    .section.wrap{padding-left:32px;padding-right:32px}
+    @media(max-width:640px){.section.wrap{padding-left:20px;padding-right:20px}}
+    /* Yurachi Studio reference: midnight surfaces, pink/cyan aurora and pill navigation. */
+    :root{color-scheme:dark;--ink:#f3f5fb;--muted:#a4acc1;--paper:#07090f;--line:#ffffff14;--mint:#ff8ecb;--teal:#e8a0d4;--dark:#0c0e19;--radius:22px}
+    body{font-family:'Segoe UI',Tahoma,system-ui,sans-serif;background:radial-gradient(ellipse at 90% 35%,#28173538,transparent 36%),var(--paper)}
+    .hero{background:radial-gradient(ellipse at 70% 45%,#71419355,transparent 65%),#0c1020;min-height:760px}
+    .hero canvas{opacity:1}
+    .hero:after{background:linear-gradient(180deg,#07090f44,transparent 22%,#0b0a1840 65%,#07090f 100%)}
+    header{margin-top:14px;padding:14px 22px;border:1px solid #ffffff16;border-radius:999px;background:#090b14d9;box-shadow:0 0 0 5px #ffffff02;backdrop-filter:blur(18px)}
+    .brand{font-size:16px;letter-spacing:1.4px;gap:10px}.brand small{font-size:8px;letter-spacing:2px;color:#9ba3b7;margin-top:0}
+    .brand-mark{width:30px;height:30px;border-radius:9px;font-size:19px;background:#a75b8a25;color:#f5c3de;border:1px solid #ff8ecb3d}
+    nav{color:#aeb5c8;gap:22px}nav .button{padding:9px 15px;font-size:12px}
+    .button{border-radius:999px;transition:background .2s,transform .2s,border-color .2s}
+    .primary{background:#f5eafa;color:#21152d;border-color:#f5eafa;box-shadow:0 4px 30px #f8b5ee14}
+    .outline{background:#e2e8ff0e;color:#f3f5fb;border-color:#ffffff18}
+    .hero-body{max-width:none;text-align:center;padding:110px 0 55px}
+    .hero .eyebrow{justify-content:center;color:#c6b9d7;font-size:10px;letter-spacing:2.6px}
+    .hero .eyebrow:before{width:6px;height:6px;border-radius:50%;background:#7af4d4;box-shadow:0 0 14px #7af4d4}
+    .hero h1{font-size:clamp(54px,7.2vw,88px);font-weight:500;line-height:1.3;letter-spacing:-3px;margin:28px 0 22px;text-shadow:0 3px 40px #10091e33}
+    .hero h1 br{display:none}.hero h1 span{display:block;background:linear-gradient(100deg,#efdcf8 15%,#ff8ecb 47%,#be8eff 70%,#8abfff 90%);background-clip:text;-webkit-background-clip:text;color:transparent}
+    .hero-body p{max-width:600px;margin:0 auto;font-size:15px;color:#d0cce1;line-height:1.9}
+    .hero-body p br:first-child{display:none}.actions{justify-content:center}
+    .hero-note{margin:0 auto;max-width:620px;color:#b5aecb;font-size:12px}
+    .hero-foot{max-width:900px;margin:auto;text-align:center;border-color:#ffffff12;padding:24px 0 40px}
+    .hero-foot strong{color:#eee8f7;font-size:18px;font-weight:500}.hero-foot span{color:#9f99b4;font-size:11px}
+    .hero-foot>div+div{border-left:1px solid #ffffff12}
+    .eyebrow{color:#ba93c0;font-size:10px;letter-spacing:2px}h2{font-weight:500;letter-spacing:-.7px}h3{font-weight:600}
+    .plan{background:linear-gradient(155deg,#191522,#10121c);border-color:#ffffff12;box-shadow:0 10px 35px #00000018;transition:border-color .2s,transform .2s}
+    .plan:hover{border-color:#d995e34d;transform:translateY(-3px)}
+    .plan.featured{background:radial-gradient(ellipse at 80% 0%,#754a7c44,transparent 75%),#191422;border-color:#c686cf6b}
+    .plan-index{color:#8d859f}.price{font-weight:500;color:#f3edf8}.price small{color:#aaa3b9}.specs div{border-color:#ffffff0d}.specs dt{color:#a6a1b5}.specs dd{font-weight:500}
+    .plan .button{background:#e2e8ff0a;border-color:#ffffff18;color:#e8e3f2}.featured .button{background:#ebc5eb;border-color:#ebc5eb;color:#25152d}
+    .tag{color:#f2c6e9;background:#b16ca62e}.plan-extra{background:radial-gradient(ellipse at 80% 0%,#302344,#11131d 85%);border:1px solid #ffffff14}
+    .plan-extra .icon,.plan-extra a{color:#dba4db}.plan-extra p{color:#aaa3b9}
+    .calculator-section{background:radial-gradient(ellipse at 15% 60%,#422a5138,transparent 55%),#0c0d15;border-color:#ffffff0d}
+    input[type=number],select{background:#13131f;border-color:#ffffff24;color:#ece6f6;border-radius:12px}
+    input[type=range]{accent-color:#dea0d4}.field label span{color:#e4b0df}.estimate{background:linear-gradient(135deg,#1d1728,#11131d);border-color:#ffffff1c;box-shadow:0 20px 60px #00000020}
+    .estimate-total strong{font-weight:500;background:linear-gradient(100deg,#f8eafb,#f5a7d6 60%,#afa8ff);background-clip:text;-webkit-background-clip:text;color:transparent}
+    .breakdown div{border-color:#ffffff10}.breakdown dd{font-weight:500}.bonus{background:#251c2d;border-color:#d4a3ce26}.bonus strong{color:#efb3df}.bonus p{color:#c8b3c9}
+    .step{border-color:#ffffff1c}.step-num,.step a{color:#d2a2d9}.step a{border-color:#a073ac55}
+    .discord-links{background:radial-gradient(ellipse at 10% 80%,#59406b44,transparent 70%),#13131f;border:1px solid #ffffff16}.discord-links p{color:#afa7c1}.discord-links .actions{justify-content:flex-start}
+    .error{color:#ffb4bd}.skip{background:#eee5f3;color:#21152d}.noscript{background:#291f30;color:#efdaed}summary:after{color:#d5a0d6}
+    .footer-inner strong{color:#e7ddec;font-weight:500}footer{border-color:#ffffff12}
+    @media(max-width:1000px){header{padding:12px 18px}.hero-body{max-width:none;padding-top:95px}.hero h1{font-size:70px}.hero:after{background:linear-gradient(180deg,#07090f66,transparent 30%,#07090f 100%)}}
+    @media(max-width:640px){.hero{min-height:0}.hero canvas{opacity:.9}header{margin-top:14px;padding:11px 13px;gap:8px}.brand{font-size:12px;letter-spacing:1px}.brand small{font-size:6px}.brand-mark{width:26px;height:26px;font-size:16px}nav .button{font-size:10px;padding:9px 11px}.hero-body{padding:80px 0 45px}.hero h1{font-size:48px;letter-spacing:-1.8px}.hero-body p{font-size:13px;max-width:340px}.hero .eyebrow{font-size:8px;letter-spacing:1.6px}.hero-note{font-size:11px}.hero-foot{padding:22px 0 32px;gap:17px}.hero-foot>div{display:block}.hero-foot>div+div{border-left:0}.hero-foot strong{font-size:16px}.hero-foot span{font-size:11px}.hero:after{background:linear-gradient(180deg,#07090f44,transparent 25%,#07090f 100%)}.plan:hover{transform:none}.price{font-size:34px}.bonus strong{font-size:19px}}
+  
+/* Theme overrides stay separate from the supplied page design. */
+.theme-tools{position:fixed;left:18px;bottom:18px;z-index:20;display:flex;gap:8px;padding:8px;border:1px solid var(--line);border-radius:999px;background:var(--paper);box-shadow:0 8px 30px #0002}.theme-tools a,.theme-tools button{border:0;border-radius:999px;background:transparent;color:var(--ink);padding:8px 12px;cursor:pointer;font:inherit;font-size:12px}.theme-tools button{background:var(--ink);color:var(--paper)}
+html[data-theme=light]{color-scheme:light;--ink:#172238;--muted:#58657c;--paper:#f7f8fc;--line:#dce1ec;--mint:#a63979;--teal:#7951a1;--dark:#f4f0fa}
+html[data-theme=light] body{background:radial-gradient(ellipse at 90% 35%,#ecdff5,transparent 45%),var(--paper)}
+html[data-theme=light] .hero{background:radial-gradient(ellipse at 65% 40%,#e3ceee80,transparent 65%),#f6f3fc;color:var(--ink)}
+html[data-theme=light] .hero:after{background:linear-gradient(180deg,#f7f8fc18,transparent 20%,transparent 65%,#f7f8fc)}
+html[data-theme=light] .hero canvas{opacity:1}
+html[data-theme=light] header{background:#ffffffdf;border-color:var(--line);box-shadow:0 3px 24px #52476c0a}
+html[data-theme=light] .brand small,html[data-theme=light] nav,html[data-theme=light] .hero-body p,html[data-theme=light] .hero-note,html[data-theme=light] .hero-foot span,html[data-theme=light] .hero .eyebrow{color:var(--muted)}
+html[data-theme=light] .hero h1 span{background-image:linear-gradient(100deg,#6a4597,#b3377d,#536cb6)}
+html[data-theme=light] .brand-mark{background:#f5e7f1;color:#8c396d;border-color:#ddbbd0}
+html[data-theme=light] .hero-foot,html[data-theme=light] .hero-foot>div+div{border-color:var(--line)}
+html[data-theme=light] .hero-foot strong,html[data-theme=light] .price{color:var(--ink)}
+html[data-theme=light] .plan,html[data-theme=light] .estimate,html[data-theme=light] .plan-extra{background:#fff;border-color:var(--line);box-shadow:0 12px 30px #25254c08}
+html[data-theme=light] .plan.featured{background:#f5eaf6;border-color:#c88abd}
+html[data-theme=light] .price small,html[data-theme=light] .specs dt,html[data-theme=light] .plan-extra p{color:var(--muted)}
+html[data-theme=light] .specs div{border-color:var(--line)}
+html[data-theme=light] .plan .button,html[data-theme=light] .outline{background:#f0edf7;color:var(--ink);border-color:var(--line)}
+html[data-theme=light] .primary,html[data-theme=light] .featured .button{background:#76518f;color:#fff;border-color:#76518f}
+html[data-theme=light] .calculator-section{background:#eeedf6;border-color:var(--line)}
+html[data-theme=light] input[type=number],html[data-theme=light] select{background:#fff;color:var(--ink);border-color:#cbd1df}
+html[data-theme=light] .field label span,html[data-theme=light] .estimate-total strong,html[data-theme=light] .estimate h3,html[data-theme=light] .step h3{color:var(--ink)}
+html[data-theme=light] .estimate p,html[data-theme=light] .estimate-row,html[data-theme=light] .estimate-note{color:var(--muted)}
+html[data-theme=light] .bonus{background:#efe2f3;border-color:#d9bfdc;color:var(--ink)}
+html[data-theme=light] .discord-links{background:#eee7f4;color:var(--ink);border-color:var(--line)}
+@media(max-width:640px){.theme-tools{left:10px;bottom:10px}.theme-tools a,.theme-tools button{font-size:11px;padding:7px 10px}footer{padding-bottom:90px}}
+
+html[data-theme=light] .bonus strong{color:#873d78}html[data-theme=light] .bonus p,html[data-theme=light] .discord-links p{color:var(--muted)}html[data-theme=light] .step-num,html[data-theme=light] .step a,html[data-theme=light] .plan-extra a,html[data-theme=light] .plan-extra .icon{color:#76518f}html[data-theme=light] .footer-inner strong{color:var(--ink)}html[data-theme=light] footer,html[data-theme=light] .breakdown div,html[data-theme=light] .step{border-color:var(--line)}html[data-theme=light] .error{color:#ac2844}
+html[data-theme=light] .plan-extra{color:var(--ink)}
+html[data-performance=low] header{backdrop-filter:none}
+.brand .brand-logo{width:40px;height:40px;object-fit:contain;border:0;background:transparent;border-radius:0;flex-shrink:0}@media(max-width:640px){.brand .brand-logo{width:32px;height:32px}}
+</style>
+<script>(()=>{let t;try{t=localStorage.getItem('yurachi-theme')}catch{}document.documentElement.dataset.theme=t==='light'||t==='dark'?t:(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark')})()</script>
+<script src="/theme-transition.js" defer></script><script src="/horari-entry.js" defer></script><link rel="icon" href="/favicon.ico?v=yurachi-logo" sizes="any"></head>
+<body>
+  <a class="skip" href="#packages">ข้ามไปดูแพ็กเกจ</a>
+  <section class="hero" aria-labelledby="headline">
+    <canvas id="cloud-scene" aria-hidden="true"></canvas>
+    <div class="wrap">
+      <header>
+        <a class="brand" href="#" aria-label="Yurachi Hosting หน้าแรก"><img class="brand-mark brand-logo" src="/images/yurachi-logo-small.webp" alt="" width="40" height="40" decoding="async"><span>YURACHI<small>CLOUD HOSTING</small></span></a>
+        <nav aria-label="เมนูหลัก"><a href="#packages">แพ็กเกจ</a><a href="#calculator">คำนวณราคา</a><a href="#guide">วิธีใช้งาน</a><a class="button outline" href="https://discord.gg/w6fy2cVJyX" target="_blank" rel="noopener noreferrer">เข้า Discord ↗</a></nav>
+      </header>
+      <div class="hero-body">
+        <div class="eyebrow">YOUR SERVER. YOUR SCHEDULE.</div>
+        <h1 id="headline">เปิดเมื่อใช้<br><span>จ่ายตามเวลา</span></h1>
+        <p>เซิร์ฟเวอร์ของคุณ จัดการได้ใน Discord <br>เลือกแพ็กเกจ เติมเครดิต แล้วเริ่มใช้งาน<br>คิดค่าเปิดเครื่องตามเวลาจริง อ้างอิงราคาต่อนาที</p>
+        <div class="actions"><a class="button primary" href="https://discord.gg/w6fy2cVJyX" target="_blank" rel="noopener noreferrer">เริ่มต้นผ่าน Discord <span aria-hidden="true">↗</span></a><a class="button outline" href="#packages">ดูแพ็กเกจ ↓</a></div>
+        <div class="hero-note">เมื่อปิดหรือ suspend จะคิดค่าจัดเก็บ 0.50 บาท / GB / วัน ตามพื้นที่ใช้จริง จนกว่าจะลบเครื่อง</div>
+      </div>
+      <div class="hero-foot"><div><strong>เริ่มต้น 3 บาท / วัน</strong><span>ราคาเมื่อเปิดครบ 24 ชั่วโมง</span></div><div><strong>1 point = 1 บาท</strong><span>กระเป๋าเครดิตเดียวสำหรับทุกเครื่อง</span></div><div><strong>จัดการผ่าน Discord</strong><span>สั่งซื้อ เปิด–ปิด และขอความช่วยเหลือ</span></div></div>
+    </div>
+  </section>
+  <main>
+    <section class="section wrap" id="packages" aria-labelledby="packages-title">
+      <div class="section-head"><div><div class="eyebrow">01 / CHOOSE YOUR SPACE</div><h2 id="packages-title">เลือกขนาดที่ใช่<br>เริ่มจากสิ่งที่คุณต้องใช้</h2></div><p>ราคาเต็มต่อวัน ไม่มีเงื่อนไขซื้อรายเดือน<br>เปิดสั้นแค่ไหน คิดตามเวลาที่เปิดจริง<br>RAM และ SSD ด้านล่างคือขนาดของแพ็กเกจ</p></div>
+      <div class="plans" id="plan-grid">
+        <!-- Static cards are retained for no-JavaScript browsers. -->
+        <article class="plan"><span class="plan-index">01 / STARTER</span><h3>Coal</h3><div class="price">3 <small>บาท / วัน</small></div><p class="month">เปิดตลอด 30 วัน ≈ 90 บาท</p><dl class="specs"><div><dt>CPU</dt><dd>1 vCPU</dd></div><div><dt>RAM</dt><dd>1 GB</dd></div><div><dt>SSD</dt><dd>10 GB</dd></div><div><dt>Backup</dt><dd>1 ช่อง</dd></div></dl><a class="button" href="https://discord.gg/w6fy2cVJyX" target="_blank" rel="noopener noreferrer">เลือกผ่าน Discord ↗</a></article>
+        <article class="plan"><span class="plan-index">02 / ESSENTIAL</span><h3>Iron</h3><div class="price">5 <small>บาท / วัน</small></div><p class="month">เปิดตลอด 30 วัน ≈ 150 บาท</p><dl class="specs"><div><dt>CPU</dt><dd>2 vCPU</dd></div><div><dt>RAM</dt><dd>2 GB</dd></div><div><dt>SSD</dt><dd>20 GB</dd></div><div><dt>Backup</dt><dd>1 ช่อง</dd></div></dl><a class="button" href="https://discord.gg/w6fy2cVJyX" target="_blank" rel="noopener noreferrer">เลือกผ่าน Discord ↗</a></article>
+        <article class="plan featured"><span class="tag">จุดเริ่มต้นที่สมดุล</span><span class="plan-index">03 / BALANCED</span><h3>Gold</h3><div class="price">9 <small>บาท / วัน</small></div><p class="month">เปิดตลอด 30 วัน ≈ 270 บาท</p><dl class="specs"><div><dt>CPU</dt><dd>3 vCPU</dd></div><div><dt>RAM</dt><dd>4 GB</dd></div><div><dt>SSD</dt><dd>30 GB</dd></div><div><dt>Backup</dt><dd>1 ช่อง</dd></div></dl><a class="button" href="https://discord.gg/w6fy2cVJyX" target="_blank" rel="noopener noreferrer">เลือกผ่าน Discord ↗</a></article>
+        <article class="plan"><span class="plan-index">04 / GROWING</span><h3>Diamond</h3><div class="price">14 <small>บาท / วัน</small></div><p class="month">เปิดตลอด 30 วัน ≈ 420 บาท</p><dl class="specs"><div><dt>CPU</dt><dd>4 vCPU</dd></div><div><dt>RAM</dt><dd>6 GB</dd></div><div><dt>SSD</dt><dd>50 GB</dd></div><div><dt>Backup</dt><dd>1 ช่อง</dd></div></dl><a class="button" href="https://discord.gg/w6fy2cVJyX" target="_blank" rel="noopener noreferrer">เลือกผ่าน Discord ↗</a></article>
+        <article class="plan"><span class="plan-index">05 / EXPANDED</span><h3>Emerald</h3><div class="price">18 <small>บาท / วัน</small></div><p class="month">เปิดตลอด 30 วัน ≈ 540 บาท</p><dl class="specs"><div><dt>CPU</dt><dd>5 vCPU</dd></div><div><dt>RAM</dt><dd>8 GB</dd></div><div><dt>SSD</dt><dd>70 GB</dd></div><div><dt>Backup</dt><dd>2 ช่อง</dd></div></dl><a class="button" href="https://discord.gg/w6fy2cVJyX" target="_blank" rel="noopener noreferrer">เลือกผ่าน Discord ↗</a></article>
+        <article class="plan"><span class="plan-index">06 / ADVANCED</span><h3>Netherite</h3><div class="price">25 <small>บาท / วัน</small></div><p class="month">เปิดตลอด 30 วัน ≈ 750 บาท</p><dl class="specs"><div><dt>CPU</dt><dd>6 vCPU</dd></div><div><dt>RAM</dt><dd>12 GB</dd></div><div><dt>SSD</dt><dd>100 GB</dd></div><div><dt>Backup</dt><dd>2 ช่อง</dd></div></dl><a class="button" href="https://discord.gg/w6fy2cVJyX" target="_blank" rel="noopener noreferrer">เลือกผ่าน Discord ↗</a></article>
+        <article class="plan"><span class="plan-index">07 / HIGH CAPACITY</span><h3>Obsidian</h3><div class="price">32 <small>บาท / วัน</small></div><p class="month">เปิดตลอด 30 วัน ≈ 960 บาท</p><dl class="specs"><div><dt>CPU</dt><dd>8 vCPU</dd></div><div><dt>RAM</dt><dd>16 GB</dd></div><div><dt>SSD</dt><dd>140 GB</dd></div><div><dt>Backup</dt><dd>2 ช่อง</dd></div></dl><a class="button" href="https://discord.gg/w6fy2cVJyX" target="_blank" rel="noopener noreferrer">เลือกผ่าน Discord ↗</a></article>
+        <aside class="plan-extra"><span class="icon" aria-hidden="true">↗</span><h3>ยังไม่แน่ใจ<br>ว่าจะเลือกแบบไหน?</h3><p>บอกประเภทงาน จำนวนผู้ใช้งาน และสิ่งที่ต้องการในห้องสอบถาม AI เพื่อช่วยเลือกแพ็กเกจ หากต้องตรวจเครื่อง ทีมงานช่วยต่อใน Ticket ได้</p><a href="https://discord.com/channels/1193868072612806737/1557663422026485850" target="_blank" rel="noopener noreferrer">ถามใน Discord ↗</a></aside>
+      </div>
+      <p class="fine">ราคาต่อนาที = ราคาต่อวัน ÷ 1,440 · ระบบคิดตามเวลาจริง ไม่ปัดขึ้นเป็นนาทีเต็ม · ตัวเลข 30 วันเป็นกรณีเปิดต่อเนื่อง ไม่ใช่แพ็กเกจรายเดือน</p>
+    </section>
+    <section class="section calculator-section" id="calculator" aria-labelledby="calc-title"><div class="wrap">
+      <div class="section-head"><div><div class="eyebrow">02 / PLAN YOUR BUDGET</div><h2 id="calc-title">ลองคำนวณก่อนเริ่ม</h2></div><p>เลือกเวลาเปิดต่อวันและพื้นที่ที่ใช้จริง<br>ดูค่าเปิดเครื่องและค่าจัดเก็บแยกกัน<br>ตัวเลขเป็นประมาณการของเครื่องเดียว</p></div>
+      <div class="calculator">
+        <form id="cost-form" class="controls">
+          <div class="field wide"><label for="plan-select">แพ็กเกจ</label><select id="plan-select"><option value="coal">Coal — 3 บาท / วัน</option><option value="iron">Iron — 5 บาท / วัน</option><option value="gold" selected>Gold — 9 บาท / วัน</option><option value="diamond">Diamond — 14 บาท / วัน</option><option value="emerald">Emerald — 18 บาท / วัน</option><option value="netherite">Netherite — 25 บาท / วัน</option><option value="obsidian">Obsidian — 32 บาท / วัน</option></select></div>
+          <div class="field wide"><label for="hours">เปิดเครื่องต่อวัน <span id="hours-label">6 ชั่วโมง</span></label><input type="range" id="hours" min="0" max="24" step="0.5" value="6"><div class="range-labels"><span>ปิดทั้งวัน</span><span>เปิดตลอด 24 ชั่วโมง</span></div></div>
+          <div class="field"><label for="disk">พื้นที่ใช้จริง (GB)</label><input type="number" id="disk" min="0" max="30" step="0.01" value="1" inputmode="decimal" required><small id="disk-help">ไม่ใช่ความจุ SSD ทั้งแพ็กเกจ · สูงสุด 30 GB</small></div>
+          <div class="field"><label for="days">จำนวนวัน</label><input type="number" id="days" min="1" max="365" step="1" value="30" inputmode="numeric" required><small>ใช้เวลาเปิดและพื้นที่เท่ากันทุกวัน</small></div>
+        </form>
+        <div class="estimate" aria-live="polite" aria-atomic="true"><span class="estimate-label">ค่าใช้จ่ายประมาณการ / <span id="period">30</span> วัน</span><div class="estimate-total"><strong id="total">78.75</strong><span>บาท</span></div><dl class="breakdown"><div><dt>ค่าเปิดเครื่อง / วัน</dt><dd id="running">2.25 บาท</dd></div><div><dt>ค่าจัดเก็บช่วงปิด / วัน</dt><dd id="storage">0.38 บาท</dd></div><div><dt>เฉลี่ยรวม / วัน</dt><dd id="daily">2.63 บาท</dd></div><div><dt>ค่าเปิดเครื่อง / นาที ≈</dt><dd id="minute">0.006250 บาท</dd></div></dl><p class="error" id="calc-error" role="status"></p><p class="fine">ช่วงเปิด: ราคาต่อวัน × ชั่วโมงเปิด ÷ 24<br>ช่วงปิด: GB ที่ใช้จริง × 0.50 × ชั่วโมงปิด ÷ 24<br>ขณะเปิดเครื่องรวมค่าจัดเก็บแล้ว ยอดจริงเปลี่ยนตามสถานะและพื้นที่ใช้งาน เครื่องที่ปิดแต่ใช้พื้นที่มากอาจมีค่าจัดเก็บสูงกว่าค่าเปิดเครื่อง</p></div>
+      </div>
+      <div class="bonus"><strong>+5% เครดิต</strong><p>เติมตั้งแต่ 100 บาทต่อรายการ รับโบนัส 5% เช่น <b>100 บาท → 105 point</b> หรือ <b>200 บาท → 210 point</b><br>หลังทีมงานตรวจสอบสลิปและยืนยันยอดเติมสำเร็จ · 1 point ใช้เป็นเครดิตได้ 1 บาท</p></div>
+      <noscript><p class="noscript">เปิด JavaScript เพื่อใช้ตัวคำนวณ ตัวอย่างที่แสดง: Gold เปิด 6 ชั่วโมง/วัน ใช้พื้นที่ 4 GB เป็นเวลา 30 วัน</p></noscript>
+    </div></section>
+    <section class="section wrap" id="guide" aria-labelledby="guide-title"><div class="section-head"><div><div class="eyebrow">03 / EVERYTHING IN DISCORD</div><h2 id="guide-title">จากเข้าห้อง<br>ถึงเปิดเครื่อง ใน 4 ขั้นตอน</h2></div><p>หน้าเว็บนี้สำหรับดูข้อมูลและประมาณราคา<br>การสั่งซื้อ เติมเครดิต และจัดการเครื่อง<br>ทำผ่านบอท Yurachi ใน Discord</p></div>
+      <div class="steps">
+        <article class="step"><span class="step-num">01 — JOIN</span><h3>เข้าร่วม Discord</h3><p>กดลิงก์เชิญ แล้วอ่านข้อมูลเริ่มต้นในเซิร์ฟเวอร์ ใช้บัญชี Discord เดียวกันสำหรับสั่งซื้อและจัดการเครดิต</p><a href="https://discord.gg/w6fy2cVJyX" target="_blank" rel="noopener noreferrer">ลิงก์เชิญแบบไม่หมดอายุ ↗</a></article>
+        <article class="step"><span class="step-num">02 — TOP UP</span><h3>เติม point</h3><p>กด “เติมเงิน” ที่หน้าร้าน ดูข้อมูลรับชำระล่าสุด แล้วส่งสลิปในห้องยืนยัน รอทีมงานตรวจสอบก่อนนำเครดิตไปใช้</p><a href="https://discord.com/channels/1193868072612806737/1540939693133135952" target="_blank" rel="noopener noreferrer">ไปห้องยืนยันสลิป ↗</a></article>
+        <article class="step"><span class="step-num">03 — CHOOSE</span><h3>เลือกเครื่องและอีเมล</h3><p>กด “ซื้อเครื่อง” เลือกแพ็กเกจ แล้วกรอกอีเมลบัญชี Panel ถ้ายังไม่มีบัญชี ให้ลงทะเบียนผ่านแบบฟอร์มตอนซื้อ</p><a href="https://discord.com/channels/1193868072612806737/1495129130264432660" target="_blank" rel="noopener noreferrer">ไปหน้าร้านใน Discord ↗</a></article>
+        <article class="step"><span class="step-num">04 — START</span><h3>เปิดเมื่อพร้อมใช้</h3><p>รอติดตั้งสำเร็จ แล้วกด “เครื่องของฉัน” เพื่อเปิด ปิด หรือจัดการเครื่อง ระบบคิดค่าบริการตามสถานะและหักเครดิตต่อเนื่อง</p><a href="https://discord.com/channels/1193868072612806737/1557676991526993960" target="_blank" rel="noopener noreferrer">อ่านคู่มือการใช้งาน ↗</a></article>
+      </div>
+      <div class="discord-links"><div><h3>มีคำถาม หรือเครื่องมีปัญหา?</h3><p>ถามเรื่องทั่วไปกับ AI ในห้องรวม หากเข้าเครื่องไม่ได้หรือต้องการลง Addon ให้เปิด Ticket<br>แนบชื่อเครื่อง อาการ เวลาเกิดปัญหา และภาพที่เกี่ยวข้อง โดยไม่ส่งรหัสผ่านหรือ API key</p></div><div class="actions"><a class="button primary" href="https://discord.com/channels/1193868072612806737/1557663422026485850" target="_blank" rel="noopener noreferrer">ถาม AI ↗</a><a class="button outline" href="https://discord.com/channels/1193868072612806737/1264781313626345533" target="_blank" rel="noopener noreferrer">เปิด Ticket ↗</a></div></div>
+    </section>
+    <section class="section wrap" id="faq" aria-labelledby="faq-title"><div class="faq-layout"><div><div class="eyebrow">04 / GOOD TO KNOW</div><h2 id="faq-title">เข้าใจราคา<br>ก่อนเปิดเครื่อง</h2><p class="muted">เลือกอ่านเรื่องที่อยากรู้<br>หรือสอบถามทีมงานใน Discord</p></div><div class="faq">
+      <details open><summary>ปิดเครื่องแล้ว ยังมีค่าใช้จ่ายไหม?</summary><p>มีค่าจัดเก็บ 0.50 บาท / GB / วัน ตามพื้นที่ใช้จริง เฉพาะช่วงที่เครื่องปิดหรือ suspend เช่น ใช้จริง 4 GB และปิดครบ 24 ชั่วโมง คิด 2 บาท ความจุที่ยังไม่ได้ใช้ไม่ถูกนำมาคิดค่าจัดเก็บ เมื่อลบเครื่องแล้วจึงหยุดค่าจัดเก็บ และข้อมูลในเครื่องจะถูกลบด้วย</p></details>
+      <details><summary>คิดราคาเป็นนาที ต้องจ่ายเต็มนาทีหรือเต็มวันไหม?</summary><p>ไม่ต้องจ่ายเต็มวัน ระบบอ้างอิงเรตต่อนาทีจากราคาต่อวัน ÷ 1,440 และคิดตามเวลาที่ผ่านไปจริง ไม่ปัดขึ้นเป็นนาทีเต็ม ช่วงติดตั้งไม่มีค่าใช้จ่าย ก่อนสั่งซื้อควรมีเครดิตอย่างน้อยเท่าราคาต่อวันของแพ็กเกจ โดยไม่ได้หักค่าบริการเต็มวันล่วงหน้า</p></details>
+      <details><summary>เครดิตใกล้หมดหรือหมดแล้ว จะเกิดอะไรขึ้น?</summary><p>ระบบประเมินเวลาที่เครดิตเหลือและแจ้งเตือนที่ประมาณ 24, 6 และ 1 ชั่วโมง รวมถึงเมื่อหมด ตามอัตราการใช้ในขณะนั้น เครดิตหมดจะ suspend เครื่อง แต่ค่าจัดเก็บยังเดินต่อและอาจทำให้ยอดติดลบจนกว่าจะลบเครื่อง ควรตรวจยอดและเติมเครดิตล่วงหน้า</p></details>
+      <details><summary>มีบัญชี Panel อยู่แล้ว ใช้อีเมลเดิมได้ไหม?</summary><p>ได้ กรอกอีเมลบัญชี Panel ตอนสั่งซื้อ หากยังไม่มีบัญชี ให้กรอกข้อมูลลงทะเบียนในแบบฟอร์ม อย่าเปิดเผยรหัสผ่านในห้องรวม หากเชื่อมบัญชีไม่ได้ ให้เปิด Ticket เพื่อให้ทีมงานตรวจสอบ</p></details>
+      <details><summary>แพ็กเกจเดิมยังต่ออายุได้หรือไม่?</summary><p>สินค้ารูปแบบเดิมไม่สามารถต่ออายุได้แล้ว กรุณาเลือกแพ็กเกจในระบบใหม่ หากมีข้อมูลที่ต้องย้าย ให้เปิด Ticket คุยกับทีมงานก่อนลบเครื่องเดิม</p></details>
+      <details><summary>แจ้งปัญหาแล้ว ติดตามคิวได้ที่ไหน?</summary><p>ส่งคำขอผ่านระบบแจ้งปัญหาใน Discord ระบุว่าเข้าเครื่องไม่ได้ ต้องการลง Addon หรือปัญหาอื่น ระบบแสดงคิวและทีมงานรับงาน เมื่อดำเนินการเสร็จ ทีมงานแจ้งผลผ่านระบบให้ลูกค้าทราบ</p></details>
+    </div></div></section>
+  </main>
+  <footer><div class="wrap footer-inner"><div><strong>YURACHI HOSTING</strong><br>ราคาอ้างอิง ณ 8 ตุลาคม 2026 · ตรวจสอบราคาปัจจุบันที่หน้าร้านก่อนสั่งซื้อ</div><a href="https://discord.gg/w6fy2cVJyX" target="_blank" rel="noopener noreferrer">เข้าร่วม Discord — discord.gg/w6fy2cVJyX ↗</a></div></footer>
+  <script>
+    'use strict';
+    // Public catalogue snapshot. Keep in sync with hosting-plans.json when rates change.
+    const plans = [
+      { id: 'coal', daily: 3, disk: 10 }, { id: 'iron', daily: 5, disk: 20 },
+      { id: 'gold', daily: 9, disk: 30 }, { id: 'diamond', daily: 14, disk: 50 },
+      { id: 'emerald', daily: 18, disk: 70 }, { id: 'netherite', daily: 25, disk: 100 },
+      { id: 'obsidian', daily: 32, disk: 140 },
+    ];
+    const money = new Intl.NumberFormat('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    function calculateCost(daily, hours, disk, days) {
+      const running = daily * hours / 24;
+      const storage = disk * 0.5 * (24 - hours) / 24;
+      return { running, storage, daily: running + storage, total: (running + storage) * days };
+    }
+    const form = document.getElementById('cost-form');
+    const select = document.getElementById('plan-select');
+    const diskInput = document.getElementById('disk');
+    const hoursInput = document.getElementById('hours');
+    const daysInput = document.getElementById('days');
+    function updateEstimate(event) {
+      const plan = plans.find((item) => item.id === select.value);
+      if (event && event.target === select) {
+        diskInput.value = Math.min(Number(diskInput.value) || 0, plan.disk);
+      }
+      diskInput.max = plan.disk;
+      document.getElementById('disk-help').textContent = `ไม่ใช่ความจุ SSD ทั้งแพ็กเกจ · สูงสุด ${plan.disk} GB`;
+      const hours = Number(hoursInput.value);
+      document.getElementById('hours-label').textContent = `${hours} ชั่วโมง`;
+      const valid = form.checkValidity();
+      document.getElementById('calc-error').textContent = valid ? '' : `กรุณาระบุพื้นที่ 0–${plan.disk} GB และจำนวนวัน 1–365 เป็นจำนวนเต็ม`;
+      if (!valid) {
+        ['total', 'running', 'storage', 'daily', 'minute', 'period'].forEach((id) => { document.getElementById(id).textContent = '—'; });
+        return;
+      }
+      const result = calculateCost(plan.daily, hours, Number(diskInput.value), Number(daysInput.value));
+      document.getElementById('period').textContent = daysInput.value;
+      document.getElementById('total').textContent = money.format(result.total);
+      ['running', 'storage', 'daily'].forEach((id) => { document.getElementById(id).textContent = `${money.format(result[id])} บาท`; });
+      document.getElementById('minute').textContent = `${(plan.daily / 1440).toFixed(6)} บาท`;
+    }
+    form.addEventListener('input', updateEstimate);
+    form.addEventListener('submit', (event) => event.preventDefault());
+    updateEstimate();
+
+    // Native WebGL: layered aurora curtains drifting across a quiet night sky.
+    (() => {
+      const canvas = document.getElementById('cloud-scene');
+      let gl;
+      try { gl = canvas.getContext('webgl', { alpha: true, antialias: false, powerPreference: 'low-power' }); } catch { return; }
+      if (!gl) return;
+      const vertex = 'attribute vec2 position; void main(){gl_Position=vec4(position,0.0,1.0);}';
+      const fragment = `precision mediump float;
+        uniform vec2 resolution; uniform float time; uniform float lightTheme;
+        float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+        float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),f.x),mix(hash(i+vec2(0.0,1.0)),hash(i+vec2(1.0,1.0)),f.x),f.y);}
+        void main(){
+          vec2 uv=gl_FragCoord.xy/resolution;
+          float aspect=resolution.x/resolution.y;
+          vec2 p=vec2(uv.x*aspect,uv.y);
+          float t=time*0.12;
+          vec3 day=vec3(.965,.973,.99);
+          vec3 col=mix(vec3(0.08,0.045,0.14),vec3(0.025,0.03,0.07),uv.y);
+          float horizon=uv.y-0.57-0.07*sin(p.x*1.7+t);
+          col+=vec3(0.28,0.09,0.45)*exp(-horizon*horizon*7.0);
+          col+=vec3(0.20,0.34,0.60)*exp(-pow(horizon-0.10,2.0)*100.0)*0.8;
+          for(int i=0;i<5;i++){
+            float layer=float(i);
+            float x=p.x+layer*0.37;
+            float bend=0.52+0.09*sin(x*1.7+t+layer*0.6)+0.025*sin(x*3.0-t*1.6+layer);
+            bend+=0.04*(noise(vec2(x*3.0,t+layer))-0.5);
+            float height=p.y-bend+layer*0.035;
+            float curtain=exp(-abs(height)*8.0)*smoothstep(-0.035,0.035,height);
+            float edge=exp(-height*height*900.0);
+            float threads=0.35+0.35*noise(vec2(x*40.0+t*1.5,layer*9.0+t))+0.30*pow(0.5+0.5*sin(x*160.0+t+layer),3.0);
+            float folds=0.6+0.4*sin(x*10.0+sin(x*4.0+t)*2.0+layer);
+            vec3 pink=vec3(0.96,0.35,0.68);
+            vec3 violet=vec3(0.48,0.25,0.95);
+            vec3 hue=mix(pink,vec3(0.27,0.75,0.98),0.5+0.5*sin(x*1.8+t+layer*0.7));
+            hue=mix(hue,violet,clamp(height*2.5+layer*0.09,0.0,0.8));
+            col+=hue*(curtain*threads*folds*0.52+edge*0.10);
+            vec3 pigment=mix(vec3(.63,.30,.84),vec3(.37,.36,.94),0.5+0.5*sin(x*1.8+t+layer*.7));
+            pigment=mix(pigment,vec3(.92,.40,.72),clamp(height*2.5+layer*.09,0.0,.65));
+            day=mix(day,pigment,clamp(curtain*threads*folds*.95+edge*.20,0.0,.70));
+            float rim=exp(-pow(height-.012,2.0)*2600.0);
+            day=mix(day,vec3(.97,.89,1.0),rim*.25);
+          }
+          vec2 starGrid=p*140.0;
+          vec2 cell=floor(starGrid);
+          float star=pow(max(0.0,1.0-length(fract(starGrid)-0.5)*2.0),12.0);
+          star*=step(0.993,hash(cell))*(0.5+0.2*sin(time*0.4+hash(cell)*6.0));
+          col+=vec3(0.6,0.8,0.9)*star;
+          col*=0.85+0.15*sin(uv.x*3.14159);
+          day=mix(day,vec3(1.0),star*.8);
+          gl_FragColor=vec4(mix(col,day,lightTheme),1.0);
+        }`;
+      function shader(type, source) {
+        const result = gl.createShader(type);
+        gl.shaderSource(result, source); gl.compileShader(result);
+        if (!gl.getShaderParameter(result, gl.COMPILE_STATUS)) { gl.deleteShader(result); return null; }
+        return result;
+      }
+      const vs = shader(gl.VERTEX_SHADER, vertex);
+      const fs = shader(gl.FRAGMENT_SHADER, fragment);
+      if (!vs || !fs) return;
+      const program = gl.createProgram();
+      gl.attachShader(program, vs); gl.attachShader(program, fs); gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return;
+      gl.useProgram(program);
+      const buffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
+      const position = gl.getAttribLocation(program, 'position');
+      gl.enableVertexAttribArray(position); gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
+      const resolution = gl.getUniformLocation(program, 'resolution');
+      const time = gl.getUniformLocation(program, 'time');
+      const lightTheme = gl.getUniformLocation(program, 'lightTheme');
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const low = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4 || !!navigator.connection?.saveData;
+      if (low) document.documentElement.dataset.performance = 'low';
+      let frame = 0; let visible = true; let lost = false; let last = 0;
+      function draw(now) {
+        frame = 0;
+        if (lost || !visible || document.hidden) return;
+        if (now - last > (low ? 50 : 40) || reduced.matches) {
+          last = now;
+          const scale = Math.min(low ? .75 : Math.min(window.devicePixelRatio || 1, 1.5), Math.sqrt((low ? 400000 : 1200000) / Math.max(1, canvas.clientWidth * canvas.clientHeight)));
+          const width = Math.round(canvas.clientWidth * scale);
+          const height = Math.round(canvas.clientHeight * scale);
+          if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+          gl.viewport(0, 0, width, height); gl.uniform2f(resolution, width, height);
+          gl.uniform1f(lightTheme, document.documentElement.dataset.theme === 'light' ? 1 : 0);
+          gl.uniform1f(time, reduced.matches ? 0 : now / 1000); gl.drawArrays(gl.TRIANGLES, 0, 6);
+        }
+        if (!reduced.matches && !navigator.connection?.saveData && (navigator.deviceMemory || 8) > 2) frame = requestAnimationFrame(draw);
+      }
+      function restart() { if (!frame && !lost && visible && !document.hidden) frame = requestAnimationFrame(draw); }
+      new IntersectionObserver((entries) => { visible = entries[0].isIntersecting; restart(); }).observe(canvas);
+      document.addEventListener('visibilitychange', restart);
+      document.addEventListener('studio-theme-paint', () => { cancelAnimationFrame(frame); last=0; draw(performance.now()); });
+      new MutationObserver(() => { last=0; restart(); }).observe(document.documentElement, {attributes:true,attributeFilter:['data-theme']});
+      window.addEventListener('resize', () => { last = 0; restart(); });
+      reduced.addEventListener('change', () => { last = 0; restart(); });
+      canvas.addEventListener('webglcontextlost', (event) => { event.preventDefault(); lost = true; cancelAnimationFrame(frame); canvas.style.display = 'none'; });
+      restart();
+    })();
+  </script>
+<div class="theme-tools" aria-label="การแสดงผล"><a href="/#projects" target="_top">← Yurachi Studio</a><button id="theme-reset" type="button">Hard reset</button><button id="theme-toggle" type="button" aria-label="เปลี่ยนธีม"></button></div><script>(()=>{const b=document.getElementById('theme-toggle');function render(){const light=document.documentElement.dataset.theme==='light';b.textContent=light?'☾ Dark theme':'☀ White theme';b.setAttribute('aria-label',light?'เปลี่ยนเป็นธีมมืด':'เปลี่ยนเป็นธีมสว่าง');document.querySelector('meta[name="theme-color"]').content=light?'#f7f8fc':'#07090f'}b.addEventListener('click',async()=>{const t=document.documentElement.dataset.theme==='light'?'dark':'light';b.disabled=true;try{if(window.studioThemeTransition)await window.studioThemeTransition(t);else{document.documentElement.dataset.theme=t;try{localStorage.setItem('yurachi-theme',t)}catch{}}render()}finally{b.disabled=false}});window.addEventListener('storage',e=>{if(e.key==='yurachi-theme'&&e.newValue){document.documentElement.dataset.theme=e.newValue;render()}});document.getElementById('theme-reset').addEventListener('click',()=>{try{localStorage.removeItem('yurachi-theme')}catch{}if(window.parent===window)location.reload();});render()})()</script>
+</body>
+</html>

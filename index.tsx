@@ -32,7 +32,7 @@ app.listen({
   port: PORT,
   reusePort: process.env.REUSE_PORT === '1',
   hostname: process.env.HOST,
-  maxBodySize: Number(process.env.MAX_BODY_MB ?? 16) * 1024 * 1024, // ไม่ให้ใครส่ง body ใหญ่ๆ มากินหน่วยความจำ
+  maxBodySize: Number(process.env.MAX_BODY_MB ?? 600) * 1024 * 1024, // ไม่ให้ใครส่ง body ใหญ่ๆ มากินหน่วยความจำ
 })
 
 // งานเบื้องหลัง + cron (src/jobs.ts) — ปิดด้วย JOBS=0 · หลาย process แชร์คิวเดียวกันได้

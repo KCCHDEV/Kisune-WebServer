@@ -95,6 +95,8 @@ export function defineRoute<
   /** ข้อมูลสำหรับ OpenAPI/เอกสาร (ถ้าใช้) */
   detail?: Record<string, unknown>
   beforeHandle?: Handler | Handler[]
+  /** 'none' = ไม่อ่าน body ล่วงหน้า (ใช้กับอัปโหลดไฟล์ที่อ่านเป็น stream เอง) */
+  parse?: 'none'
 }): RouteDef {
   return def as RouteDef
 }

@@ -147,6 +147,7 @@ export type RouteHook = {
   headers?: Schema
   detail?: Record<string, unknown>
   beforeHandle?: Handler | Handler[]
+  parse?: 'none'
 }
 
 export type RouteEntry = { method: string; path: string; handler: Handler; hook: RouteHook; before: Handler[]; ws?: LoadedSocket }
@@ -472,7 +473,7 @@ export class App {
       if (r) Object.assign(ctx, r)
     }
     const method = ctx.request.method
-    if (method !== 'GET' && method !== 'HEAD' && ctx.request.body) {
+    if (method !== 'GET' && method !== 'HEAD' && ctx.request.body && entry.hook.parse !== 'none') {
       return readBody(ctx.request).then((body) => {
         ctx.body = body
         return this.validate(ctx, entry)

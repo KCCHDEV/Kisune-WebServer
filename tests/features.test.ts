@@ -24,51 +24,6 @@ const send = (path: string, method: string, body?: unknown, headers: Record<stri
 
 afterEach(() => setSystemTime())
 
-describe('layout ราก + หน้าเก่า', () => {
-  it('หน้าที่ไม่เรียก <Layout> เองถูกครอบด้วย (site)/_layout.tsx', async () => {
-    const html = await (await get('/about')).text()
-    expect(html.startsWith('<!doctype html>')).toBe(true)
-    expect(html).toContain('<title>โครงสร้าง · Kitsune</title>')
-    expect(html.match(/<html/g)).toHaveLength(1)
-  })
-
-  it('หน้าเก่าที่ return <Layout> เอง ไม่ถูกครอบซ้ำ', async () => {
-    const html = await (await get('/examples')).text()
-    expect(html.match(/<html/g)).toHaveLength(1)
-  })
-
-  it('docs/_layout ซ้อนใน root layout (มี nav ของ docs ภายใน <main>)', async () => {
-    const html = await (await get('/docs')).text()
-    expect(html.indexOf('<main')).toBeLessThan(html.indexOf('href="/docs/todos"'))
-    expect(html.match(/<html/g)).toHaveLength(1)
-  })
-})
-
-describe('_error / _not-found / stream', () => {
-  it('notFound() → _not-found.tsx ใน layout และสถานะ 404', async () => {
-    const res = await get('/docs/nope')
-    expect(res.status).toBe(404)
-    expect(await res.text()).toContain('ไม่พบเอกสารหัวข้อนี้')
-  })
-
-  it('handler throw → _error.tsx สถานะ 500 (ข้อความ error อยู่ในหน้า)', async () => {
-    const res = await get('/docs/boom')
-    expect(res.status).toBe(500)
-    const html = await res.text()
-    expect(html).toContain('เกิดข้อผิดพลาดใน /docs')
-    expect(html).toContain('ระเบิดเพื่อทดสอบ')
-  })
-
-  it('stream = true ส่ง fallback จาก _loading.tsx ก่อน แล้วตามด้วยเนื้อหาจริง', async () => {
-    const res = await get('/docs/stream')
-    expect(res.status).toBe(200)
-    const html = await res.text()
-    expect(html).toContain('กำลังโหลด…')
-    expect(html).toContain('ข้อมูลที่ช้ามาถึงแล้ว')
-    expect(html.indexOf('<main')).toBeLessThan(html.indexOf('ส่วนนี้ถึงทันที'))
-  })
-})
-
 describe('revalidate + stale-while-revalidate', () => {
   const ctx = (url: string) => ({ request: new Request(url), set: {} as { status?: number } })
 
@@ -116,19 +71,6 @@ describe('revalidate + stale-while-revalidate', () => {
     expect(((await other(ctx('http://t/tag-2'))) as Response).headers.get('x-cache')).toBe('HIT')
   })
 
-  it('server action เรียก revalidateTag → หน้า todos เห็นรายการใหม่ทันที', async () => {
-    const first = await (await get('/docs/todos')).text()
-    expect(first).not.toContain('รายการจาก test')
-    const res = await send('/docs/todos/_/add', 'POST', { text: 'รายการจาก test' })
-    expect(res.status).toBe(303)
-    expect(res.headers.get('location')).toBe('/docs/todos')
-    expect(res.headers.get('hx-redirect')).toBe('/docs/todos')
-    expect(await (await get('/docs/todos')).text()).toContain('รายการจาก test')
-  })
-
-  it('action ตรวจ body ด้วย schema (422)', async () => {
-    expect((await send('/docs/todos/_/add', 'POST', { text: '' })).status).toBe(422)
-  })
 })
 
 describe('SQLite store (ชั้นที่ 2)', () => {
@@ -195,46 +137,11 @@ describe('session', () => {
   })
 })
 
-describe('kit.js ฝั่งเซิร์ฟเวอร์', () => {
-  it('คำขอจาก kit.js: redirect() ถูกแปลงเป็น 200 + HX-Redirect (ไม่มี Location)', async () => {
-    const hx = await send('/docs/todos/_/add', 'POST', { text: 'จาก hx' }, { 'hx-request': 'true' })
-    expect(hx.status).toBe(200)
-    expect(hx.headers.get('hx-redirect')).toBe('/docs/todos')
-    expect(hx.headers.get('location')).toBeNull()
-  })
-
-  it('หน้าที่ติด cacheTags ให้ browser ถามทุกครั้ง · หน้า cache ปกติใช้ max-age', async () => {
-    expect((await get('/docs/todos')).headers.get('cache-control')).toContain('max-age=0, must-revalidate')
-    expect((await get('/about')).headers.get('cache-control')).toContain('max-age=60')
-  })
-
-  it('เสิร์ฟ kit.js และ Layout โหลดไฟล์นี้ (ไม่มี htmx / CDN)', async () => {
-    const js = await get('/public/kit.js')
-    expect(js.status).toBe(200)
-    expect(await js.text()).toContain('window.kit')
-    const html = await (await get('/about')).text()
-    expect(html).toContain('/public/kit.js')
-    expect(html).not.toContain('htmx.js')
-  })
-})
-
-describe('หน้าที่ cache: header ครบในครั้งเดียว', () => {
-  it('HIT มี server-timing + header ความปลอดภัยของ HTML + x-cache โดยไม่ซ้ำ', async () => {
-    await get('/about')
-    const res = await get('/about', { headers: { 'accept-encoding': 'br' } })
-    expect(res.headers.get('x-cache')).toBe('HIT')
-    expect(res.headers.get('server-timing')).toMatch(/^app;dur=/)
-    expect(res.headers.get('x-frame-options')).toBe('SAMEORIGIN')
-    expect(res.headers.get('content-encoding')).toBe('br')
-    expect(res.headers.get('vary')).toBe('Accept-Encoding')
-  })
-})
-
 describe('security', () => {
-  const post = (headers: Record<string, string>) => send('/api/users', 'POST', { name: 'Sec', email: `s${Math.random()}@example.com` }, headers)
+  const post = (headers: Record<string, string>) => send('/api/auth/login', 'POST', { email: 'nobody@example.com', password: 'x' }, headers)
 
   it('มี header ความปลอดภัยทุกคำตอบ', async () => {
-    const res = await get('/about')
+    const res = await get('/login')
     expect(res.headers.get('x-content-type-options')).toBe('nosniff')
     expect(res.headers.get('x-frame-options')).toBe('SAMEORIGIN')
   })
@@ -246,90 +153,24 @@ describe('security', () => {
   })
 
   it('POST จากเว็บเดียวกัน หรือไม่มี header (curl) ผ่าน · GET ข้ามเว็บไม่ถูกกัน', async () => {
-    expect((await post({ origin: 'http://localhost', host: 'localhost' })).status).toBe(201)
-    expect((await post({})).status).toBe(201)
-    expect((await get('/about', { headers: { origin: 'https://evil.example' } })).status).toBe(200)
-  })
-})
-
-describe('layout ของหน้าที่ย้ายมา', () => {
-  it('หน้าแรกใช้ wide ผ่าน metadata (main ไม่มี class container)', async () => {
-    const html = await (await get('/')).text()
-    expect(html.match(/<html/g)).toHaveLength(1)
-    expect(html).toContain('<main class="">')
-  })
-
-  it.each([['/users', 'ผู้ใช้'], ['/benchmark', 'ทดสอบความเร็ว'], ['/examples', 'ตัวอย่าง']])('%s ตั้ง title จาก metadata', async (path, title) => {
-    expect(await (await get(path)).text()).toContain(`<title>${title} · Kitsune</title>`)
-  })
-})
-
-describe('root layout ครอบทุกหน้า (ไม่เหลือหน้าเรียก <Layout> เอง)', () => {
-  const pages = ['/', '/about', '/users', '/benchmark', '/examples', '/examples/htmx', '/examples/validation', '/examples/upload', '/examples/cache', '/examples/sse', '/examples/websocket', '/examples/testing', '/examples/routing', '/examples/routing/7?sort=asc', '/examples/routing/files/a/b', '/docs', '/docs/layouts']
-
-  it.each(pages)('%s: เอกสารเดียว มี <title> และไฮไลต์เมนูถูก', async (path) => {
-    const res = await get(path)
-    expect(res.status).toBe(200)
-    const html = await res.text()
-    expect(html.match(/<html/g)).toHaveLength(1)
-    expect(html).toMatch(/<title>.+<\/title>/)
-    if (path.startsWith('/examples')) expect(html).toContain('href="/examples" class="active"')
-  })
-
-  it('title ของตัวอย่างมาจาก metadata / generateMetadata', async () => {
-    expect(await (await get('/examples/upload')).text()).toContain('<title>อัปโหลดไฟล์ · Kitsune</title>')
-    expect(await (await get('/examples/routing/42')).text()).toContain('<title>/examples/routing/42 · Kitsune</title>')
-  })
-
-  it('/users/:id ใช้ loader: พบ → หน้า, ไม่พบ → 404', async () => {
-    const created = await (await send('/api/users', 'POST', { name: 'Root Layout', email: `r${Date.now()}@example.com` })).json()
-    const ok = await get(`/users/${created.id}`)
-    expect(ok.status).toBe(200)
-    expect(await ok.text()).toContain('<title>Root Layout · Kitsune</title>')
-    expect((await get('/users/987654')).status).toBe(404)
-    expect((await get('/users/abc')).status).toBe(422)
-  })
-
-  it('route ที่ตอบเป็นชิ้นส่วน/ไฟล์ไม่ถูกครอบ layout', async () => {
-    for (const path of ['/examples/htmx/lazy', '/examples/htmx/search?q=a', '/benchmark/live', '/examples/cache/stats']) {
-      const html = await (await get(path)).text()
-      expect(html).not.toContain('<html')
-    }
-    expect(((await (await get('/trailer/bundle')).text()).startsWith('<'))).toBe(false)
-  })
-})
-
-describe('ไม่พึ่งของนอก', () => {
-  it('หน้าเว็บไม่โหลด script/stylesheet/font จากโดเมนอื่น', async () => {
-    for (const path of ['/', '/about', '/examples/htmx']) {
-      const html = await (await get(path)).text()
-      expect(html).not.toMatch(/(?:href|src)="https?:\/\//)
-    }
-  })
-
-  it('ฟอนต์เสิร์ฟเองและ cache ยาว · style.css ประกาศ @font-face ครบ', async () => {
-    const font = await get('/public/fonts/ibm-plex-sans-thai-thai-400-normal.woff2')
-    expect(font.status).toBe(200)
-    expect(font.headers.get('content-type')).toContain('font/woff2')
-    expect(font.headers.get('cache-control')).toContain('immutable')
-    const css = await (await get('/public/style.css')).text()
-    expect(css.match(/@font-face/g)!.length).toBe(10)
-    expect(css).not.toContain('googleapis')
+    expect((await post({ origin: 'http://localhost', host: 'localhost' })).status).not.toBe(403)
+    expect((await post({})).status).not.toBe(403)
+    expect((await get('/login', { headers: { origin: 'https://evil.example' } })).status).toBe(200)
   })
 })
 
 describe('href + ตรวจ route', () => {
   it('สร้าง URL จาก params/query และ encode ให้', () => {
-    expect(href('/about')).toBe('/about')
-    expect(href('/docs/:slug', { slug: 'a b' })).toBe('/docs/a%20b')
-    expect(href('/docs/:slug', { slug: 'x' }, { tab: 'a', n: 2, skip: undefined })).toBe('/docs/x?tab=a&n=2')
+    expect(href('/login')).toBe('/login')
+    expect(href('/files/:id', { id: 'a b' })).toBe('/files/a%20b')
+    expect(href('/files/:id', { id: 'x' }, { tab: 'a', n: 2, skip: undefined })).toBe('/files/x?tab=a&n=2')
   })
 
   it('ผิดแล้ว tsc จับได้ (ตรวจด้วย @ts-expect-error)', () => {
     // @ts-expect-error ไม่มี route นี้
     expect(() => href('/nope')).not.toThrow()
     // @ts-expect-error ขาด params
-    expect(() => href('/docs/:slug')).not.toThrow()
+    expect(() => href('/files/:id')).not.toThrow()
   })
 
   it('ไม่มี route ซ้ำ และไม่มีปัญหาตอนโหลด', () => {
@@ -345,4 +186,27 @@ describe('href + ตรวจ route', () => {
 
 it('cache memory ยังทำงานปกติหลังเพิ่ม layer ใหม่', () => {
   expect(cache.stats().items).toBeGreaterThanOrEqual(0)
+})
+
+
+describe('หน้าเว็บ Yurachi Studio', () => {
+  it.each(['/', '/login', '/register', '/files', '/ai-rank', '/tchat'])('%s: เอกสารเดียว มี <title> และเมนู Endfield', async (path) => {
+    const res = await get(path)
+    expect(res.status).toBe(200)
+    const html = await res.text()
+    expect(html.match(/<html/g)).toHaveLength(1)
+    expect(html).toMatch(/<title>[^<]+<\/title>/)
+    if (path !== '/tchat') expect(html).toContain('ef-header')
+    expect(html).toContain('/public/js/field.js')
+  })
+
+  it('หน้าที่ไม่มี → 404 ในธีมเดียวกัน', async () => {
+    const res = await get('/ไม่มีหน้านี้')
+    expect(res.status).toBe(404)
+    expect(await res.text()).toContain('ef-btn')
+  })
+
+  it('ไม่มีหน้า/ลิงก์ของ Kitsune example เหลืออยู่', async () => {
+    for (const path of ['/examples', '/docs', '/benchmark', '/users', '/about', '/trailer']) expect((await get(path)).status).toBe(404)
+  })
 })

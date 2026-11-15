@@ -72,17 +72,33 @@ function cacheControl(request: Request) {
   return request.url.includes('?v=') ? 'public, max-age=31536000, immutable' : 'public, max-age=0, must-revalidate'
 }
 
-export const staticFiles = (app: App) =>
-  app.get('/public/*', ({ params, request, set }) => {
-    const rel = params['*'] ?? ''
-    const file = resolve(PUBLIC_DIR, rel)
-    // กัน path traversal เช่น /public/../.env
-    if (!file.startsWith(PUBLIC_DIR + sep)) return ((set.status = 404), 'Not Found')
+export function servePublic(raw: string, request: Request, set: { status?: number | string }) {
+  let rel = raw
+  try {
+    rel = decodeURIComponent(raw)
+  } catch {}
+  const file = resolve(PUBLIC_DIR, rel)
+  // กัน path traversal เช่น /public/../.env
+  if (!file.startsWith(PUBLIC_DIR + sep)) return ((set.status = 404), 'Not Found')
 
-    const finish = (packed: Packed | null) => {
-      if (!packed) return ((set.status = 404), 'Not Found')
-      return respond(packed, request, { 'cache-control': cacheControl(request) })
-    }
-    const packed = load(file, `static:${file}`)
-    return packed instanceof Promise ? packed.then(finish) : finish(packed)
-  })
+  const finish = (packed: Packed | null) => {
+    if (!packed) return ((set.status = 404), 'Not Found')
+    return respond(packed, request, { 'cache-control': cacheControl(request) })
+  }
+  const packed = load(file, `static:${file}`)
+  return packed instanceof Promise ? packed.then(finish) : finish(packed)
+}
+
+/** URL ระดับราก (/images/*, /favicon.ico ฯลฯ) ที่เว็บ Yurachi Studio ใช้อยู่เดิม → ไฟล์ใน public/ ชื่อเดียวกัน */
+const rootFile = (name: string) => ({ request, set }: { request: Request; set: { status?: number | string } }) =>
+  servePublic(name, request, set)
+
+export const staticFiles = (app: App) =>
+  app
+    .get('/public/*', ({ params, request, set }) => servePublic(params['*'] ?? '', request, set))
+    .get('/images/*', ({ params, request, set }) => servePublic(`images/${params['*'] ?? ''}`, request, set))
+    .get('/favicon.ico', rootFile('favicon.ico'))
+    .get('/apple-icon.png', rootFile('apple-icon.png'))
+    .get('/theme-transition.js', rootFile('theme-transition.js'))
+    .get('/horari-entry.js', rootFile('horari-entry.js'))
+    .get('/horari-hosting.html', rootFile('horari-hosting.html'))

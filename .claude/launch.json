@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "yurachi", "runtimeExecutable": "bun", "runtimeArgs": ["index.tsx"], "port": 3000 }
+  ]
+}

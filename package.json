@@ -1,34 +1,24 @@
 {
-  "name": "kitsune",
+  "name": "yurachi-studio",
   "version": "2.0.0",
-  "description": "Kitsune — ว่องไว แสนกล ครบในตัวเดียว · full-stack Bun (framework + JS ฝั่ง browser เขียนเองทั้งหมด)",
+  "description": "Yurachi Studio — เว็บระบบ AI agent และเซิร์ฟเวอร์ · ทำงานบน Kitsune v2.0.0 (full-stack Bun)",
   "type": "module",
   "scripts": {
     "dev": "bun --watch index.tsx",
     "start": "NODE_ENV=production bun index.tsx",
     "start:cluster": "bun scripts/cluster.ts",
     "lb": "bun scripts/lb.ts",
-    "setup": "bun scripts/setup.ts",
+    "css": "tailwindcss -i src/styles/site.css -o public/site.css --minify",
+    "css:watch": "tailwindcss -i src/styles/site.css -o public/site.css --watch",
     "test": "bun test",
-    "bench": "bun scripts/bench.ts",
-    "trailer": "bun scripts/trailer.ts",
     "check": "bun scripts/check-routes.ts && tsc --noEmit && bun scripts/xss-scan.ts",
-    "xss": "bun scripts/xss-scan.ts",
-    "create": "bun scripts/create.ts",
-    "pack:create": "bun scripts/pack-create.ts"
+    "xss": "bun scripts/xss-scan.ts"
   },
   "dependencies": {},
   "devDependencies": {
+    "@tailwindcss/cli": "^4.3.3",
     "@types/bun": "^1.4.4",
-    "@types/three": "^0.186.0",
-    "mp4-muxer": "^5.2.2",
-    "puppeteer-core": "^25.16.0",
-    "three": "^0.186.1",
+    "tailwindcss": "^4.3.3",
     "typescript": "5"
-  },
-  "bun-create": {
-    "postinstall": [
-      "bun run setup --auto"
-    ]
   }
 }
