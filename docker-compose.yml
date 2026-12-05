@@ -1,0 +1,17 @@
+# รันบนเซิร์ฟเวอร์:  docker compose up -d --build
+# ข้อมูล (ฐานข้อมูล SQLite + รูปที่อัปโหลด) อยู่ใน volume `land-data` ไม่หายตอนอัปเดต
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env          # สร้างจาก .env.production.example (ห้าม commit)
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+    ports:
+      - '${BIND:-0.0.0.0}:${HOST_PORT:-3000}:3000'
+    volumes:
+      - land-data:/data
+
+volumes:
+  land-data:

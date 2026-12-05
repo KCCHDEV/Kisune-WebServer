@@ -1,27 +1,26 @@
 import Logo from './Logo'
+import { isStaff, type User } from '../lib/db'
 
 const links = [
   { href: '/', label: 'หน้าแรก' },
-  { href: '/examples', label: 'ตัวอย่าง' },
-  { href: '/benchmark', label: 'ทดสอบความเร็ว' },
-  { href: '/about', label: 'โครงสร้าง' },
+  { href: '/land', label: 'ค้นหาที่ดิน' },
+  { href: '/agents', label: 'นายหน้า' },
+  { href: '/news', label: 'ข่าวสาร / บทความ' },
 ]
 
-export default function Nav({ path }: { path: string }) {
+export default function Nav({ path, user, siteName }: { path: string; user?: User | null; siteName: string }) {
   return (
     <header class="nav">
       <div class="container nav-inner">
         <a href="/" class="brand">
           <Logo />
-          <span class="brand-name">Kitsune</span>
+          <span class="brand-name" safe>
+            {siteName}
+          </span>
         </a>
         <nav class="nav-links" preload>
           {links.map((l) => (
-            <a
-              href={l.href}
-              class={l.href === path || (l.href !== '/' && path.startsWith(l.href)) ? 'active' : ''}
-              safe
-            >
+            <a href={l.href} class={l.href === path || (l.href !== '/' && path.startsWith(l.href)) ? 'active' : ''} safe>
               {l.label}
             </a>
           ))}
@@ -36,9 +35,15 @@ export default function Nav({ path }: { path: string }) {
               <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
             </svg>
           </button>
-          <a href="/openapi" class="btn btn-sm btn-primary nav-cta" hx-boost="false">
-            API Docs
-          </a>
+          {isStaff(user) ? <a href="/admin" class="btn btn-outline">หลังบ้าน</a> : ''}
+          {user ? (
+            <a href="/my" class="btn btn-outline" safe>
+              {user.name.split(' ')[0]!}
+            </a>
+          ) : (
+            <a href="/login" class="btn btn-outline">เข้าสู่ระบบ</a>
+          )}
+          <a href="/post" class="btn btn-primary">ลงประกาศฟรี</a>
         </div>
       </div>
     </header>

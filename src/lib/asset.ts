@@ -1,7 +1,7 @@
 /**
  * ต่อท้าย ?v=<เวลาแก้ไขไฟล์> ให้ไฟล์ static — แก้ CSS/JS แล้ว browser โหลดใหม่ทันที
  * และเพราะ URL เปลี่ยนทุกครั้งที่ไฟล์เปลี่ยน server จึงสั่ง browser cache ได้ 1 ปีเต็ม (ดู core/static.ts)
- *   <link rel="stylesheet" href={asset('/public/style.css')} />
+ *   <link rel="stylesheet" href={asset('/public/app.css')} />
  *   <script src={asset('/vendor/htmx.js')} defer></script>
  *
  * รันจาก build: ใช้รหัส build แทน (ไฟล์ทุกตัวเปลี่ยนพร้อมกันตอน build ใหม่)

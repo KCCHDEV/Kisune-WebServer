@@ -18,7 +18,8 @@ FROM oven/bun:1.4.4-slim
 WORKDIR /app
 ENV NODE_ENV=production \
     PORT=3000 \
-    DB_FILE=/data/data.sqlite
+    DB_FILE=/data/data.sqlite \
+    UPLOAD_DIR=/data/uploads
 COPY --from=build /app/dist/standalone ./
 # ฐานข้อมูลอยู่ใน volume /data (ไม่หายตอนอัปเดต image)
 RUN mkdir -p /data && chown bun:bun /data

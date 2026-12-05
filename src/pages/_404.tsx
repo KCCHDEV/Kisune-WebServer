@@ -10,7 +10,7 @@ export default function NotFound() {
         <p class="muted">ลิงก์อาจผิด หรือหน้านี้ถูกย้ายไปแล้ว</p>
         <div class="hero-cta">
           <a href="/" class="btn btn-primary">กลับหน้าแรก</a>
-          <a href="/examples" class="btn btn-outline">ดูตัวอย่าง</a>
+          <a href="/land" class="btn btn-outline">ค้นหาที่ดิน</a>
         </div>
       </div>
     </Layout>

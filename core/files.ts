@@ -24,7 +24,7 @@ export const build = (globalThis as { __KITSUNE_BUILD__?: BuildInfo }).__KITSUNE
 
 const clean = (rel: string) => rel.replaceAll('\\', '/').replace(/^\.?\//, '')
 
-/** path จริงของไฟล์ (rel = path จากรากโปรเจกต์ เช่น 'public/style.css') */
+/** path จริงของไฟล์ (rel = path จากรากโปรเจกต์ เช่น 'public/app.css') */
 export function projectFile(rel: string) {
   rel = clean(rel)
   return build?.files[rel] ?? join(build?.root ?? process.cwd(), rel)
