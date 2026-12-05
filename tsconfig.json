@@ -35,7 +35,6 @@
     "core",
     "src",
     "tests",
-    "scripts",
-    "trailer"
+    "scripts"
   ]
 }

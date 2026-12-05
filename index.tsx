@@ -31,7 +31,7 @@ if (isDev) await (await import('./core/dev')).setupDev()
 app.listen({
   port: PORT,
   reusePort: process.env.REUSE_PORT === '1',
-  hostname: process.env.HOST,
+  hostname: process.env.HOST ?? '127.0.0.1', // ไม่มี login: เปิดเฉพาะเครื่องนี้ (ตั้ง HOST=0.0.0.0 ถ้าจะใช้จากมือถือในวงแลน)
   maxBodySize: Number(process.env.MAX_BODY_MB ?? 16) * 1024 * 1024, // ไม่ให้ใครส่ง body ใหญ่ๆ มากินหน่วยความจำ
 })
 

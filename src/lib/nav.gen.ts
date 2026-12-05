@@ -1,7 +1,7 @@
-// สร้างโดย `bun run setup` ตามฟีเจอร์ที่เลือก — แก้เองได้ (setup จะเขียนทับเฉพาะตอนรันใหม่)
+// สร้างโดย `bun run setup` ตามฟีเจอร์ที่เลือก — รัน setup อีกครั้งเพื่อเพิ่มฟีเจอร์ (ไฟล์นี้ถูกเขียนใหม่)
 export const navLinks: { href: string; label: string }[] = [
-  { href: '/', label: 'หน้าแรก' },
-  { href: '/examples', label: 'ตัวอย่าง' },
-  { href: '/benchmark', label: 'ทดสอบความเร็ว' },
-  { href: '/about', label: 'โครงสร้าง' },
+  { href: "/", label: "หน้าแรก" },
 ]
+
+/** ฟีเจอร์ที่ติดตั้งแล้ว (id จาก features/<id>) */
+export const installedFeatures: string[] = []

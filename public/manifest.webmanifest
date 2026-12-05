@@ -1,0 +1,2 @@
+{"name":"Chat","short_name":"Chat","start_url":"/","scope":"/","display":"standalone","background_color":"#212121","theme_color":"#212121",
+"icons":[{"src":"/public/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any maskable"},{"src":"/public/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}

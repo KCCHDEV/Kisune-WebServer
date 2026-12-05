@@ -15,6 +15,9 @@ const fileOf = (url: string) => join(process.cwd(), url.replace(/^\//, ''))
 /** dev: เช็ก mtime ซ้ำได้ไม่เกินวินาทีละครั้งต่อไฟล์ (statSync ทุกครั้งที่ render หน้าเสียเวลาเปล่า) */
 const recent = new Map<string, { v: string; at: number }>()
 
+/** รหัสเวอร์ชันของหน้าแอพ (เปลี่ยนเมื่อไฟล์ JS/CSS หลักเปลี่ยน) — PWA ใช้เช็กว่ามีเวอร์ชันใหม่ไหม */
+export const build = () => ['/public/chat.js', '/public/chat.css', '/public/md.js', '/public/tools.js', '/public/chart.js', '/public/files.js'].map((u) => asset(u).split('?v=')[1] ?? '').join('.')
+
 export function asset(url: string): string {
   const hit = cache.get(url)
   if (hit) return hit

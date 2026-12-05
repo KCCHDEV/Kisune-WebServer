@@ -13,3 +13,9 @@ jobs.cron('*/10 * * * *', 'housekeeping', () => {
   cache.sweep()
   jobs.prune()
 })
+
+// งานตามเวลาของผู้ใช้ (หน้า "งานตามเวลา"): ทุกนาทีดูว่ามีงานไหนถึงรอบแล้วรัน
+jobs.cron('* * * * *', 'scheduled-tasks', async () => {
+  const { runDue } = await import('./lib/tasks')
+  await runDue()
+})
