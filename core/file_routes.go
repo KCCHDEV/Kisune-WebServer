@@ -536,7 +536,14 @@ func (app *application) fileRoutes(mux *http.ServeMux) error {
 	if err != nil {
 		return err
 	}
-	return app.registerFileRoutes(mux, routes, app.pageModules(), app.project.Middleware)
+	modules := app.pageModules()
+	if err := app.registerFileRoutes(mux, routes, modules, app.project.Middleware); err != nil {
+		return err
+	}
+	if app.liveReloadRevision == "" {
+		return nil
+	}
+	return registerDevRoutes(mux, routes, modules)
 }
 
 func (app *application) registerFileRoutes(mux *http.ServeMux, routes []routeTemplate, modules map[string]PageModule, middleware map[string]Middleware) error {

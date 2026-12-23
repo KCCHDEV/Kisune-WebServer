@@ -5,14 +5,13 @@ import (
 	"bufio"
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
-	"io/fs"
 	"log"
 	"maps"
 	"net"
 	"net/http"
-	"net/http/httputil"
 	"net/url"
 	"os"
 	"os/exec"
@@ -21,7 +20,6 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
-	"sync"
 	"syscall"
 	"time"
 )
@@ -29,12 +27,19 @@ import (
 func main() {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	if err := run(ctx); err != nil {
+	host := flag.String("host", env("HOST", "127.0.0.1"), "address to listen on")
+	port := flag.String("port", env("PORT", "3000"), "port to listen on; 0 selects a free port")
+	poll := flag.Duration("poll", 150*time.Millisecond, "interval between source scans")
+	flag.Parse()
+	if flag.NArg() != 0 || *poll <= 0 {
+		log.Fatal("usage: dev [-host HOST] [-port PORT] [-poll INTERVAL]")
+	}
+	if err := run(ctx, *host, *port, *poll); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func run(ctx context.Context) error {
+func run(ctx context.Context, host, port string, poll time.Duration) error {
 	if _, err := os.Stat("go.mod"); err != nil {
 		return errors.New("run go run ./cmd/dev from the Kitsune project directory")
 	}
@@ -43,9 +48,12 @@ func run(ctx context.Context) error {
 		return err
 	}
 	defer os.Remove(scratch)
-	p := &preview{changed: make(chan struct{})}
-	host := env("HOST", "127.0.0.1")
-	port := env("PORT", "3000")
+	public, err := os.OpenRoot("public")
+	if err != nil {
+		return err
+	}
+	defer public.Close()
+	p := newPreview(public)
 	listener, err := net.Listen("tcp", net.JoinHostPort(host, port))
 	if err != nil {
 		return err
@@ -53,9 +61,7 @@ func run(ctx context.Context) error {
 	defer listener.Close()
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /_kitsune/live-reload.js", liveReloadScript)
-	mux.HandleFunc("GET /_kitsune/live-reload", p.events)
-	mux.HandleFunc("/", p.serve)
+	p.routes(mux)
 	server := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 	defer server.Close()
 	serverDone := make(chan error, 1)
@@ -68,45 +74,61 @@ func run(ctx context.Context) error {
 			running.stop()
 		}
 	}()
-	var last, generated map[string]fileStamp
-	ticker := time.NewTicker(350 * time.Millisecond)
+	var last, pending, generated map[string]fileStamp
+	var changedAt time.Time
+	ticker := time.NewTicker(poll)
 	defer ticker.Stop()
 	buildNumber := 0
 	for {
 		files, err := sourceSnapshot()
-		switch {
-		case err != nil:
+		if err != nil {
 			log.Printf("watch files: %v", err)
-		case !maps.Equal(files, last):
-			last = files
-			buildNumber++
-			path := filepath.Join(scratch, fmt.Sprintf("kitsune-%d%s", buildNumber, executableSuffix()))
-			revision := strconv.FormatInt(time.Now().UnixNano(), 10)
-			templates := maps.Clone(files)
-			maps.DeleteFunc(templates, func(name string, _ fileStamp) bool {
-				return !strings.HasSuffix(name, ".templ") && name != "go.mod" && name != "main.go"
-			})
-			if !maps.Equal(templates, generated) {
-				if err = generateViews(ctx); err == nil {
-					generated = templates
-				}
+		} else {
+			if !maps.Equal(files, pending) {
+				pending = files
+				changedAt = time.Now()
 			}
-			var next *worker
-			if err == nil {
-				next, err = buildAndStart(ctx, path, revision)
-			}
-			if err != nil {
-				if ctx.Err() == nil {
-					log.Printf("build failed: %v", err)
-				}
-			} else {
-				previous := running
-				running = next
-				proxy := httputil.NewSingleHostReverseProxy(next.address)
-				p.replace(proxy, revision)
-				log.Printf("build %d ready", buildNumber)
-				if previous != nil {
-					previous.stop()
+			if !maps.Equal(files, last) && (last == nil || time.Since(changedAt) >= 125*time.Millisecond) {
+				changes := changedFiles(last, files)
+				last = files
+				if running != nil && stylesOnly(changes, files) {
+					p.stylesChanged(changes)
+					log.Printf("CSS updated: %s", strings.Join(changes, ", "))
+				} else {
+					buildNumber++
+					started := time.Now()
+					p.buildStarted(buildNumber, changes)
+					path := filepath.Join(scratch, fmt.Sprintf("kitsune-%d%s", buildNumber, executableSuffix()))
+					revision := strconv.FormatInt(started.UnixNano(), 10)
+					output := &buildLog{}
+					templates := maps.Clone(files)
+					maps.DeleteFunc(templates, func(name string, _ fileStamp) bool {
+						return !strings.HasSuffix(name, ".templ") && name != "go.mod" && name != "main.go"
+					})
+					if !maps.Equal(templates, generated) {
+						if err = generateViews(ctx, output); err == nil {
+							generated = templates
+						}
+					}
+					var next *worker
+					if err == nil {
+						next, err = buildAndStart(ctx, path, revision, output)
+					}
+					if err != nil {
+						if ctx.Err() == nil {
+							p.buildFailed(started, output.report(err))
+							log.Printf("build failed: %v", err)
+						}
+					} else {
+						previous := running
+						running = next
+						proxy := p.proxyTo(next.address)
+						p.buildReady(proxy, revision, started)
+						log.Printf("build %d ready in %s", buildNumber, time.Since(started).Round(time.Millisecond))
+						if previous != nil {
+							previous.stop()
+						}
+					}
 				}
 			}
 		}
@@ -118,44 +140,6 @@ func run(ctx context.Context) error {
 		case <-ticker.C:
 		}
 	}
-}
-
-type fileStamp struct {
-	modified time.Time
-	size     int64
-}
-
-func sourceSnapshot() (map[string]fileStamp, error) {
-	files := make(map[string]fileStamp)
-	err := filepath.WalkDir(".", func(path string, entry fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if entry.IsDir() {
-			if path != "." && (strings.HasPrefix(entry.Name(), ".") || entry.Name() == "dist" || entry.Name() == "node_modules") {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		name := filepath.ToSlash(path)
-		if strings.HasSuffix(name, "_templ.go") {
-			return nil
-		}
-		if strings.HasSuffix(name, "_test.go") {
-			return nil
-		}
-		isGo := strings.HasSuffix(name, ".go")
-		isView := strings.HasPrefix(name, "src/pages/") || strings.HasPrefix(name, "src/components/") || strings.HasPrefix(name, "templates/") || strings.HasSuffix(name, ".templ")
-		if !isGo && !isView && name != "go.mod" && name != "go.sum" && !strings.HasPrefix(name, "public/") {
-			return nil
-		}
-		info, err := entry.Info()
-		if err == nil {
-			files[name] = fileStamp{info.ModTime(), info.Size()}
-		}
-		return err
-	})
-	return files, err
 }
 
 func executableSuffix() string {
@@ -172,23 +156,25 @@ type worker struct {
 	done    chan struct{}
 }
 
-func generateViews(ctx context.Context) error {
+func generateViews(ctx context.Context, output *buildLog) error {
 	goPath := filepath.Join(runtime.GOROOT(), "bin", "go"+executableSuffix())
 	generate := exec.CommandContext(ctx, goPath, "generate", ".")
-	generate.Stdout, generate.Stderr = os.Stdout, os.Stderr
+	generate.Stdout = io.MultiWriter(os.Stdout, output)
+	generate.Stderr = io.MultiWriter(os.Stderr, output)
 	return generate.Run()
 }
 
-func buildAndStart(ctx context.Context, path, revision string) (*worker, error) {
+func buildAndStart(ctx context.Context, path, revision string, output *buildLog) (*worker, error) {
 	goPath := filepath.Join(runtime.GOROOT(), "bin", "go"+executableSuffix())
 	build := exec.CommandContext(ctx, goPath, "build", "-o", path, ".")
-	build.Stdout, build.Stderr = os.Stdout, os.Stderr
+	build.Stdout = io.MultiWriter(os.Stdout, output)
+	build.Stderr = io.MultiWriter(os.Stderr, output)
 	if err := build.Run(); err != nil {
 		return nil, err
 	}
 	cmd := exec.Command(path)
 	cmd.Env = append(os.Environ(), "HOST=127.0.0.1", "PORT=0", "NODE_ENV=development", "KITSUNE_DEV_RELOAD="+revision)
-	cmd.Stderr = os.Stderr
+	cmd.Stderr = io.MultiWriter(os.Stderr, output)
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		os.Remove(path)
@@ -211,8 +197,10 @@ func buildAndStart(ctx context.Context, path, revision string) (*worker, error) 
 	readDone := make(chan struct{})
 	go func() {
 		defer close(readDone)
-		address, _ := bufio.NewReader(stdout).ReadString('\n')
+		reader := bufio.NewReader(stdout)
+		address, _ := reader.ReadString('\n')
 		line <- strings.TrimSpace(address)
+		_, _ = io.Copy(os.Stdout, reader)
 	}()
 	go func() {
 		// Wait after the startup reader consumes the address sent by Kitsune.
@@ -228,6 +216,7 @@ func buildAndStart(ctx context.Context, path, revision string) (*worker, error) 
 		host, port, err := net.SplitHostPort(address)
 		if err == nil && host == "127.0.0.1" && port != "0" {
 			w.address = &url.URL{Scheme: "http", Host: address}
+			output.stop()
 			return w, nil
 		}
 		w.stop()
@@ -248,76 +237,6 @@ func (w *worker) stop() {
 		_ = w.cmd.Process.Kill()
 		<-w.done
 	}
-}
-
-type preview struct {
-	mu       sync.RWMutex
-	proxy    http.Handler
-	revision string
-	changed  chan struct{}
-}
-
-func (p *preview) replace(proxy http.Handler, revision string) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.proxy = proxy
-	p.revision = revision
-	close(p.changed)
-	p.changed = make(chan struct{})
-}
-
-func (p *preview) serve(w http.ResponseWriter, r *http.Request) {
-	p.mu.RLock()
-	proxy := p.proxy
-	p.mu.RUnlock()
-	if proxy == nil {
-		w.Header().Set("Cache-Control", "no-store")
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.WriteHeader(http.StatusServiceUnavailable)
-		fmt.Fprint(w, `<!doctype html><title>Kitsune Dev</title><p>Kitsune is building. Check the terminal for build output.</p><script src="/_kitsune/live-reload.js" defer></script>`)
-		return
-	}
-	proxy.ServeHTTP(w, r)
-}
-
-func (p *preview) events(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "text/event-stream")
-	w.Header().Set("Cache-Control", "no-store")
-	if r.Method == http.MethodHead {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
-	controller := http.NewResponseController(w)
-	heartbeat := time.NewTicker(15 * time.Second)
-	defer heartbeat.Stop()
-	for {
-		p.mu.RLock()
-		revision, changed := p.revision, p.changed
-		p.mu.RUnlock()
-		_ = controller.SetWriteDeadline(time.Now().Add(5 * time.Second))
-		if _, err := fmt.Fprintf(w, "data: %s\n\n", revision); err != nil || controller.Flush() != nil {
-			return
-		}
-		select {
-		case <-r.Context().Done():
-			return
-		case <-changed:
-		case <-heartbeat.C:
-		}
-	}
-}
-
-func liveReloadScript(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	fmt.Fprint(w, `const revision = document.currentScript.dataset.revision || ''
-const events = new EventSource('/_kitsune/live-reload')
-events.onmessage = ({data}) => {
-  if (revision !== data) {
-    events.close()
-    location.reload()
-  }
-}`)
 }
 
 func env(key, fallback string) string {

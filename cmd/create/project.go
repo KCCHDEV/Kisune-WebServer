@@ -25,13 +25,15 @@ type project struct {
 
 var sourceFiles = []string{
 	".gitignore", "LICENSE", "go.sum", "main.go",
-	"core/api.go", "core/app.go", "core/benchmark.go", "core/cache.go", "core/demos.go",
+	"core/api.go", "core/app.go", "core/benchmark.go", "core/cache.go", "core/dev_routes.go", "core/demos.go",
 	"core/export.go", "core/file_routes.go", "core/images.go", "core/openapi.go", "core/pages.go",
 	"core/prerender.go", "core/project.go", "core/routing.go", "core/server.go", "core/static.go",
 	"core/store.go", "core/streaming.go", "core/document.templ", "core/document_templ.go",
 	"core/site_views.templ", "core/site_views_templ.go", "core/demo_views.templ", "core/demo_views_templ.go",
 	"core/benchmark_views.templ", "core/benchmark_views_templ.go", "internal/exampledata/data.go",
-	"internal/routeview/view.go", "src/api/hello.go", "cmd/dev/main.go", "internal/output/tree.go",
+	"internal/routeview/view.go", "src/api/hello.go", "internal/output/tree.go",
+	"cmd/dev/main.go", "cmd/dev/watch.go", "cmd/dev/preview.go",
+	"cmd/dev/client.js", "cmd/dev/dashboard.js", "cmd/dev/dashboard.css",
 	"src/pages/templ.templ", "src/pages/templ_templ.go", "src/pages/templ.route.json",
 }
 
@@ -87,7 +89,7 @@ func projectFiles(source fs.FS, p project) (map[string][]byte, error) {
 	}
 	files := map[string][]byte{
 		"go.mod":    moduleFile,
-		"README.md": fmt.Appendf(nil, "# %s\n\nRun from this directory with Go 1.25 or newer.\n\n```sh\ngo run ./cmd/dev\ngo test ./...\ngo build .\n```\n\nWrite pages in `src/pages/*.templ` and reusable UI in `src/components`. Add page components to `Project.Pages` in `project.go`. The dev server compiles templates when you edit them. Run `go generate .` before a standalone build after editing templates.\n\nSee the [Kitsune documentation](https://github.com/KCCHDEV/Kisune-WebServer) for page modules, actions, and caching.\n", p.name),
+		"README.md": fmt.Appendf(nil, "# %s\n\nRun from this directory with Go 1.25 or newer.\n\n```sh\ngo run ./cmd/dev\ngo test ./...\ngo build .\n```\n\nWrite pages in `src/pages/*.templ` and reusable UI in `src/components`. Add page components to `Project.Pages` in `project.go`. The dev server compiles templates when you edit them, updates CSS in the browser, and shows build errors. Open `/_kitsune/dev/` for file routes and recent requests. Run `go generate .` before a standalone build after editing templates.\n\nSee the [Kitsune documentation](https://github.com/KCCHDEV/Kisune-WebServer) for page modules, actions, and caching.\n", p.name),
 	}
 	sources := sourceFiles
 	if examples {
