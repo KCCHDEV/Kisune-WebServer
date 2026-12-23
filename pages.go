@@ -23,10 +23,15 @@ type page struct {
 	Wide                     bool
 	Examples                 bool
 	LiveReload               string
+	Export                   bool
 }
 
 var templateFunctions = template.FuncMap{"asset": assetURL, "image": responsiveImage}
-var views = template.Must(template.New("").Funcs(templateFunctions).ParseFS(assets, "templates/*.html"))
+var views = template.Must(parseViews(templateFunctions))
+
+func parseViews(funcs template.FuncMap) (*template.Template, error) {
+	return template.New("").Funcs(funcs).ParseFS(assets, "templates/*.html")
+}
 
 var liveReloadRevision = func() string {
 	if os.Getenv("NODE_ENV") == "production" {
@@ -36,19 +41,25 @@ var liveReloadRevision = func() string {
 }()
 
 func pageBytes(p page) ([]byte, error) {
-	p.LiveReload = liveReloadRevision
+	return renderPageBytes(views, p)
+}
+
+func renderPageBytes(viewTemplates *template.Template, p page) ([]byte, error) {
+	if !p.Export {
+		p.LiveReload = liveReloadRevision
+	}
 	p.Project, p.Examples = projectName, exampleFeatures
 	if p.Description == "" {
 		p.Description = p.Project + " เว็บแอปพลิเคชัน Go"
 	}
 	var body bytes.Buffer
-	if err := views.ExecuteTemplate(&body, "header", p); err != nil {
+	if err := viewTemplates.ExecuteTemplate(&body, "header", p); err != nil {
 		return nil, err
 	}
-	if err := views.ExecuteTemplate(&body, p.View, p.Data); err != nil {
+	if err := viewTemplates.ExecuteTemplate(&body, p.View, p.Data); err != nil {
 		return nil, err
 	}
-	if err := views.ExecuteTemplate(&body, "footer", p); err != nil {
+	if err := viewTemplates.ExecuteTemplate(&body, "footer", p); err != nil {
 		return nil, err
 	}
 	return body.Bytes(), nil
@@ -88,7 +99,6 @@ func (app *application) pageRoutes(mux *http.ServeMux) {
 		app.cachedPage(mux, "/{$}", 60*time.Second, page{View: "home", Data: projectName, Wide: true})
 		app.cachedPage(mux, "/about", 5*time.Minute, page{Title: "เกี่ยวกับ", View: "about"})
 		app.cachedPage(mux, "/examples", 5*time.Minute, page{Title: "ตัวอย่าง", View: "examples"})
-		app.cachedPage(mux, "/docs", 5*time.Minute, page{Title: "เอกสาร", Description: "เอกสาร Kitsune", View: "docs"})
 		mux.HandleFunc("GET /users", app.listUsers)
 		mux.HandleFunc("POST /users", app.createUser)
 		mux.HandleFunc("GET /users/{id}", app.findUser)

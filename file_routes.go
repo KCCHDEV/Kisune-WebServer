@@ -27,6 +27,7 @@ type routeTemplate struct {
 	layouts    []*template.Template
 	config     routeConfig
 	boundaries routeBoundaries
+	document   *template.Template
 }
 
 type routeBoundary struct {
@@ -49,6 +50,7 @@ type routeData struct {
 	Actions map[string]string
 	Content template.HTML
 	Status  int
+	Export  bool
 }
 
 type pageModule struct {
@@ -57,8 +59,10 @@ type pageModule struct {
 }
 
 type routeConfig struct {
-	Module string            `json:"module"`
-	Cache  *routeCacheConfig `json:"cache"`
+	Module       string              `json:"module"`
+	Cache        *routeCacheConfig   `json:"cache"`
+	Prerender    bool                `json:"prerender"`
+	StaticParams []map[string]string `json:"staticParams"`
 }
 
 type routeCacheConfig struct {
@@ -73,10 +77,14 @@ var routeFolder = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
 var cacheTag = regexp.MustCompile(`^[a-zA-Z0-9_:-]{1,64}$`)
 
 func discoverFileRoutes(source fs.FS) ([]routeTemplate, error) {
+	return discoverRoutes(source, templateFunctions)
+}
+
+func discoverRoutes(source fs.FS, funcs template.FuncMap) ([]routeTemplate, error) {
 	var routes []routeTemplate
 	var visit func(dir, uri string, params []string, layouts []*template.Template, boundaries routeBoundaries) error
 	visit = func(dir, uri string, params []string, layouts []*template.Template, boundaries routeBoundaries) error {
-		layout, err := readRouteTemplate(source, path.Join(dir, "layout.html"))
+		layout, err := readRouteTemplate(source, path.Join(dir, "layout.html"), funcs)
 		if err != nil {
 			return err
 		}
@@ -87,7 +95,7 @@ func discoverFileRoutes(source fs.FS) ([]routeTemplate, error) {
 			name string
 			list *[]routeBoundary
 		}{{"not-found.html", &boundaries.notFound}, {"error.html", &boundaries.failure}} {
-			tmpl, err := readRouteTemplate(source, path.Join(dir, file.name))
+			tmpl, err := readRouteTemplate(source, path.Join(dir, file.name), funcs)
 			if err != nil {
 				return err
 			}
@@ -95,7 +103,7 @@ func discoverFileRoutes(source fs.FS) ([]routeTemplate, error) {
 				*file.list = append(slices.Clone(*file.list), routeBoundary{page: tmpl, layouts: layouts})
 			}
 		}
-		tmpl, err := readRouteTemplate(source, path.Join(dir, "page.html"))
+		tmpl, err := readRouteTemplate(source, path.Join(dir, "page.html"), funcs)
 		if err != nil {
 			return err
 		}
@@ -162,7 +170,7 @@ func routeSegment(name string) (segment, param string, err error) {
 	return "", "", errors.New("use a URL segment, (group), [param], or [...param]")
 }
 
-func readRouteTemplate(source fs.FS, name string) (*template.Template, error) {
+func readRouteTemplate(source fs.FS, name string, funcs template.FuncMap) (*template.Template, error) {
 	content, err := fs.ReadFile(source, name)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
@@ -170,7 +178,7 @@ func readRouteTemplate(source fs.FS, name string) (*template.Template, error) {
 	if err != nil {
 		return nil, err
 	}
-	return template.New(name).Funcs(templateFunctions).Parse(string(content))
+	return template.New(name).Funcs(funcs).Parse(string(content))
 }
 
 func readRouteConfig(source fs.FS, name string) (routeConfig, error) {
@@ -257,10 +265,10 @@ func (route routeTemplate) render(ctx context.Context, data routeData, module pa
 		data.Data = value
 	}
 	data.Status = http.StatusOK
-	return renderRouteDocument(route.page, route.layouts, data, "")
+	return route.renderDocument(route.page, route.layouts, data, "")
 }
 
-func renderRouteDocument(tmpl *template.Template, layouts []*template.Template, data routeData, title string) ([]byte, error) {
+func (route routeTemplate) renderDocument(tmpl *template.Template, layouts []*template.Template, data routeData, title string) ([]byte, error) {
 	var body bytes.Buffer
 	if err := tmpl.Execute(&body, data); err != nil {
 		return nil, err
@@ -274,7 +282,7 @@ func renderRouteDocument(tmpl *template.Template, layouts []*template.Template, 
 		}
 		content = template.HTML(body.String())
 	}
-	p := page{View: "file-page", Data: content, Title: title}
+	p := page{View: "file-page", Data: content, Title: title, Export: data.Export}
 	for _, field := range []struct {
 		name   string
 		target *string
@@ -287,6 +295,9 @@ func renderRouteDocument(tmpl *template.Template, layouts []*template.Template, 
 			return nil, err
 		}
 		*field.target = strings.TrimSpace(html.UnescapeString(body.String()))
+	}
+	if route.document != nil {
+		return renderPageBytes(route.document, p)
 	}
 	return pageBytes(p)
 }
@@ -303,7 +314,7 @@ func (route routeTemplate) writeError(w http.ResponseWriter, r *http.Request, da
 	data.Status = status
 	for i := len(boundaries) - 1; i >= 0; i-- {
 		boundary := boundaries[i]
-		body, err := renderRouteDocument(boundary.page, boundary.layouts, data, http.StatusText(status))
+		body, err := route.renderDocument(boundary.page, boundary.layouts, data, http.StatusText(status))
 		if err != nil {
 			log.Printf("%s %s: error rendering %s: %v", r.Method, r.URL.Path, boundary.page.Name(), err)
 			continue
@@ -327,14 +338,35 @@ func (app *application) fileRoutes(mux *http.ServeMux) error {
 		return err
 	}
 	modules := app.pageModules()
+	count := 0
 	for _, route := range routes {
 		module, ok := modules[route.config.Module]
 		if !ok && route.config.Module != "" {
 			return fmt.Errorf("%s: unknown page module %q", route.page.Name(), route.config.Module)
 		}
+		paths, err := route.staticPaths()
+		if err != nil {
+			return err
+		}
+		count += len(paths)
+		if count > maxPrerenderPages {
+			return fmt.Errorf("prerender: maximum is %d pages", maxPrerenderPages)
+		}
+		prerendered, err := route.prerender(app.ctx, paths)
+		if err != nil {
+			return err
+		}
 		policy := route.policy()
 		cacheable := policy.fresh > 0
 		handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if len(prerendered) != 0 {
+				if content := prerendered[r.URL.EscapedPath()]; content != nil {
+					w.Header().Set("Cache-Control", "public, max-age=60")
+					w.Header().Set("X-Cache", "PRERENDERED")
+					content.serve(w, r)
+					return
+				}
+			}
 			data := route.data(r, module, cacheable)
 			if cacheable {
 				if err := app.serveCachedHTML(w, r, policy, func(ctx context.Context) ([]byte, error) {

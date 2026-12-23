@@ -1,0 +1,13 @@
+{{define "title"}}เอกสาร{{end}}
+{{define "description"}}เอกสาร Kitsune{{end}}
+<h1>เอกสาร Kitsune</h1>
+<ul>
+  <li><a href="/docs/guides">เริ่มใช้งาน</a></li>
+  <li><a href="/docs/routing">Routing</a></li>
+  <li><a href="/docs/layouts">Layouts</a></li>
+  <li><a href="/docs/loaders">โหลดข้อมูลใน handler</a></li>
+  {{if not .Export}}
+  <li><a href="/docs/todos">Server actions</a></li>
+  <li><a href="/openapi">OpenAPI</a></li>
+  {{end}}
+</ul>

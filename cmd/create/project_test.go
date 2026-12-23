@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/KCCHDEV/Kisune-WebServer/internal/output"
 )
 
 func TestProjectPresets(t *testing.T) {
@@ -22,6 +24,7 @@ func TestProjectPresets(t *testing.T) {
 	for _, name := range append(append([]string(nil), sourceFiles...), exampleTests...) {
 		source[name] = &fstest.MapFile{Data: []byte("fixture")}
 	}
+	source["export.go"].Data = []byte("import \"example.com/kitsune/internal/output\"")
 	for _, preset := range []string{"blank", "examples"} {
 		t.Run(preset, func(t *testing.T) {
 			files, err := projectFiles(source, project{name: "My App", module: "example.com/app", preset: preset})
@@ -29,7 +32,8 @@ func TestProjectPresets(t *testing.T) {
 				t.Fatal(err)
 			}
 			if !strings.Contains(string(files["go.mod"]), "module example.com/app") ||
-				!strings.Contains(string(files["project.go"]), `projectName = "My App"`) {
+				!strings.Contains(string(files["project.go"]), `projectName = "My App"`) ||
+				!strings.Contains(string(files["export.go"]), `"example.com/app/internal/output"`) {
 				t.Fatal("project identity was not applied")
 			}
 			for _, name := range []string{".env", "data.sqlite", "public/.private.json"} {
@@ -52,17 +56,17 @@ func TestProjectPresets(t *testing.T) {
 func TestWriteProjectWillNotOverwriteAndCleansFailedCreation(t *testing.T) {
 	parent := t.TempDir()
 	target := filepath.Join(parent, "new")
-	if err := writeProject(target, map[string][]byte{"public/site.txt": []byte("original")}); err != nil {
+	if err := output.WriteTree(target, map[string][]byte{"public/site.txt": []byte("original")}); err != nil {
 		t.Fatal(err)
 	}
-	if err := writeProject(target, map[string][]byte{"public/site.txt": []byte("replacement")}); err == nil {
+	if err := output.WriteTree(target, map[string][]byte{"public/site.txt": []byte("replacement")}); err == nil {
 		t.Fatal("an existing target was accepted")
 	}
 	if data, err := os.ReadFile(filepath.Join(target, "public", "site.txt")); err != nil || string(data) != "original" {
 		t.Fatalf("existing project changed: %q %v", data, err)
 	}
 	broken := filepath.Join(parent, "broken")
-	if err := writeProject(broken, map[string][]byte{"same": nil, "same/file": nil}); err == nil {
+	if err := output.WriteTree(broken, map[string][]byte{"same": nil, "same/file": nil}); err == nil {
 		t.Fatal("an invalid file layout was accepted")
 	}
 	if _, err := os.Stat(broken); !os.IsNotExist(err) {

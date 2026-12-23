@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/KCCHDEV/Kisune-WebServer/internal/output"
 )
 
 func main() {
@@ -50,7 +52,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
-	if err := writeProject(target, files); err != nil {
+	if err := output.WriteTree(target, files); err != nil {
 		return err
 	}
 	fmt.Fprintf(stdout, "Created %s (%s)\n", target, p.module)

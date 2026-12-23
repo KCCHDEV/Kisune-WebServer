@@ -14,14 +14,16 @@
   <nav class="nav" aria-label="เมนูหลัก">
     <div class="container nav-inner">
       <a class="brand" href="/" preload>{{.Project}}</a>
-      <div class="nav-links">
-        {{if .Examples}}
-        <a href="/docs" preload>เอกสาร</a>
-        <a href="/examples" preload>ตัวอย่าง</a>
-        <a href="/users" preload>ผู้ใช้</a>
-        <a href="/benchmark" preload>Benchmark</a>
-        {{else}}<a href="/openapi" preload>API</a>{{end}}
-      </div>
+      {{if not .Export}}
+        <div class="nav-links">
+          {{if .Examples}}
+          <a href="/docs" preload>เอกสาร</a>
+          <a href="/examples" preload>ตัวอย่าง</a>
+          <a href="/users" preload>ผู้ใช้</a>
+          <a href="/benchmark" preload>Benchmark</a>
+          {{else}}<a href="/openapi" preload>API</a>{{end}}
+        </div>
+      {{end}}
       <div class="nav-actions">
         <button class="btn btn-ghost btn-sm" type="button" onclick="toggleTheme()">สลับธีม</button>
       </div>
@@ -35,8 +37,10 @@
   <footer class="footer">
     <div class="container footer-inner">
       <a href="/">{{.Project}}</a>
-      {{if .Examples}}<a href="/about">เกี่ยวกับ</a>{{end}}
-      <a href="/openapi">API</a>
+      {{if not .Export}}
+        {{if .Examples}}<a href="/about">เกี่ยวกับ</a>{{end}}
+        <a href="/openapi">API</a>
+      {{end}}
     </div>
   </footer>
 </body>
@@ -93,19 +97,11 @@
 </div>
 {{end}}
 
-{{define "docs"}}
-<h1>เอกสาร Kitsune</h1>
-<ul>
-  <li><a href="/docs/guides">เริ่มใช้งาน</a></li>
-  <li><a href="/docs/routing">Routing</a></li>
-  <li><a href="/docs/layouts">Layouts</a></li>
-  <li><a href="/docs/loaders">โหลดข้อมูลใน handler</a></li>
-  <li><a href="/docs/todos">Server actions</a></li>
-  <li><a href="/openapi">OpenAPI</a></li>
-</ul>
-{{end}}
-
 {{define "file-page"}}{{.}}{{end}}
+{{define "static-index"}}
+<h1>หน้าที่เผยแพร่</h1>
+<ul>{{range .}}<li><a href="{{.URL}}">{{.Label}}</a></li>{{end}}</ul>
+{{end}}
 {{define "error"}}<h1>{{.}}</h1><p><a href="/">กลับหน้าแรก</a></p>{{end}}
 {{define "notice"}}<div class="alert" role="status">{{.}}</div>{{end}}
 {{define "issues"}}

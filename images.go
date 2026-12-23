@@ -83,6 +83,14 @@ func responsiveImage(name string, widths ...int) (imageProps, error) {
 }
 
 func imageVariants(catalog staticCatalog, name string, widths []int) (imageProps, error) {
+	return buildImageVariants(catalog, name, widths, func(name string, asset staticAsset, _ imageInfo, width int) (string, error) {
+		return imageURL(name, width, asset.version), nil
+	})
+}
+
+type imageVariantBuilder func(string, staticAsset, imageInfo, int) (string, error)
+
+func buildImageVariants(catalog staticCatalog, name string, widths []int, makeVariant imageVariantBuilder) (imageProps, error) {
 	asset, ok := catalog.get(name)
 	if !ok || asset.image == nil {
 		return imageProps{}, fmt.Errorf("unknown JPEG, PNG, or WebP asset %q", name)
@@ -118,7 +126,10 @@ func imageVariants(catalog staticCatalog, name string, widths []int) (imageProps
 		if _, err := outputHeight(info, width); err != nil {
 			break
 		}
-		variant := imageURL(name, width, asset.version)
+		variant, err := makeVariant(name, asset, info, width)
+		if err != nil {
+			return imageProps{}, err
+		}
 		if props.Src == "" {
 			props.Src = variant
 		}

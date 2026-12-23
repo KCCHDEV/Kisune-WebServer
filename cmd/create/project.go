@@ -1,13 +1,14 @@
 package main
 
 import (
+	"bytes"
 	"embed"
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -26,11 +27,11 @@ type project struct {
 var sourceFiles = []string{
 	".gitignore", "LICENSE", "go.sum", "api.go", "benchmark.go", "cache.go",
 	"demos.go", "file_routes.go", "images.go", "main.go", "openapi.go", "pages.go", "server.go",
-	"static.go", "store.go", "cmd/dev/main.go",
+	"prerender.go", "export.go", "static.go", "store.go", "cmd/dev/main.go", "internal/output/tree.go",
 }
 
 var exampleTests = []string{
-	"file_routes_test.go", "images_test.go", "performance_test.go", "revalidation_test.go",
+	"export_test.go", "file_routes_test.go", "images_test.go", "performance_test.go", "revalidation_test.go",
 	"server_test.go", "store_benchmark_test.go", "store_test.go",
 }
 
@@ -53,6 +54,11 @@ func projectFiles(source fs.FS, p project) (map[string][]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	if mod.Module == nil {
+		return nil, errors.New("the source go.mod is missing a module path")
+	}
+	sourceImport := strconv.Quote(mod.Module.Mod.Path + "/internal/output")
+	destinationImport := strconv.Quote(p.module + "/internal/output")
 	if err := mod.AddModuleStmt(p.module); err != nil {
 		return nil, err
 	}
@@ -77,6 +83,9 @@ func projectFiles(source fs.FS, p project) (map[string][]byte, error) {
 	for _, name := range sources {
 		if err := copySource(source, name, files); err != nil {
 			return nil, err
+		}
+		if strings.HasSuffix(name, ".go") {
+			files[name] = bytes.ReplaceAll(files[name], []byte(sourceImport), []byte(destinationImport))
 		}
 	}
 	binary := path.Base(p.module)
@@ -106,8 +115,9 @@ func projectFiles(source fs.FS, p project) (map[string][]byte, error) {
 	}
 	if !examples {
 		for name, resource := range map[string]string{
-			"templates/routes/page.html": "starter/page.html",
-			"smoke_test.go":              "starter/smoke.go.txt",
+			"templates/routes/page.html":  "starter/page.html",
+			"templates/routes/route.json": "starter/route.json",
+			"smoke_test.go":               "starter/smoke.go.txt",
 		} {
 			data, err := starter.ReadFile(resource)
 			if err != nil {
@@ -147,63 +157,5 @@ func copySource(source fs.FS, name string, files map[string][]byte) error {
 		return err
 	}
 	files[name] = data
-	return nil
-}
-
-func writeProject(target string, files map[string][]byte) (err error) {
-	if err := os.Mkdir(target, 0755); err != nil {
-		return fmt.Errorf("create %s: %w", target, err)
-	}
-	root, err := os.OpenRoot(target)
-	if err != nil {
-		_ = os.Remove(target)
-		return err
-	}
-	var created []string
-	defer func() {
-		if err == nil {
-			_ = root.Close()
-			return
-		}
-		for i := len(created) - 1; i >= 0; i-- {
-			_ = root.Remove(created[i])
-		}
-		_ = root.Close()
-		_ = os.Remove(target)
-	}()
-	dirs := map[string]struct{}{}
-	names := make([]string, 0, len(files))
-	for name := range files {
-		if !fs.ValidPath(name) || name == "." {
-			return fmt.Errorf("invalid destination path %q", name)
-		}
-		names = append(names, name)
-		for dir := path.Dir(name); dir != "."; dir = path.Dir(dir) {
-			dirs[dir] = struct{}{}
-		}
-	}
-	orderedDirs := make([]string, 0, len(dirs))
-	for dir := range dirs {
-		orderedDirs = append(orderedDirs, dir)
-	}
-	slices.Sort(orderedDirs)
-	slices.Sort(names)
-	for _, dir := range orderedDirs {
-		if err := root.Mkdir(dir, 0755); err != nil {
-			return err
-		}
-		created = append(created, dir)
-	}
-	for _, name := range names {
-		file, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0644)
-		if err != nil {
-			return err
-		}
-		created = append(created, name)
-		_, writeErr := file.Write(files[name])
-		if err := errors.Join(writeErr, file.Close()); err != nil {
-			return err
-		}
-	}
 	return nil
 }

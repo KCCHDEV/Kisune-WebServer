@@ -1,0 +1,4 @@
+{
+  "prerender": true,
+  "staticParams": [{"id": "42"}]
+}
