@@ -1,0 +1,10 @@
+package stream
+
+import "strconv"
+
+templ Page(count int) {
+	<div class="card">
+		<h2>สินค้าใน SQLite</h2>
+		<p>{ strconv.Itoa(count) } รายการ</p>
+	</div>
+}

@@ -55,7 +55,7 @@ func (app *application) benchRoutes(mux *http.ServeMux) {
 			return nil, err
 		}
 		var output strings.Builder
-		err = app.views.ExecuteTemplate(&output, "product-table", list)
+		err = app.viewComponent(app.views, "product-table", list).Render(ctx, &output)
 		return []byte(output.String()), err
 	}
 	mux.HandleFunc("GET /api/bench/cached", func(w http.ResponseWriter, r *http.Request) {

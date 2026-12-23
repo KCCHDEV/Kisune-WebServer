@@ -80,7 +80,7 @@ Benchmark นี้วัด HTTP handler ใน process หลังอุ่�
 ```text
 main.go                 เปิดเซิร์ฟเวอร์หรือ static export
 project.go              ผูกหน้าเว็บ, API, loaders และ middleware เข้ากับ runtime
-core/                   HTTP, routing, rendering, caching และ SQLite
+core/                   HTTP, routing, document.templ, caching และ SQLite
 src/api/                JSON API ของโปรเจกต์
 src/pages/              หน้า .templ และ route.json
 src/components/         UI ที่ใช้ซ้ำ
@@ -113,13 +113,12 @@ Pages: map[string]core.TemplPage{
 
 เพิ่ม endpoint Go ใน `src/api` โดยลงทะเบียนกับ `http.ServeMux` ใน `api.Register`
 
-### เทมเพลต HTML เดิม
+### Layout, loading และ error views
 
-หน้า `.html` และเส้นทางเดิมใน `templates/routes` ยังทำงานได้ ชื่อ `[id].html` จับพารามิเตอร์หนึ่งช่วง ชื่อ `[...path].html` จับส่วนที่เหลือ และโฟลเดอร์ `(group)` จัดกลุ่มโดยไม่มีชื่อโฟลเดอร์ใน URL
-
-- `layout.html` ครอบหน้าภายในโฟลเดอร์และโฟลเดอร์ลูก วาง `{{.Content}}` ตรงตำแหน่งแสดงเนื้อหา
-- `not-found.html` และ `error.html` กำหนดหน้า HTTP 404 และ 500 ที่ Kitsune ใช้เมื่อ route หรือลูกโหลดหรือเรนเดอร์ไม่สำเร็จ
-- หน้า HTML ตั้ง metadata ผ่าน `{{define "title"}}…{{end}}` และ `{{define "description"}}…{{end}}`
+- วาง `layout.templ` ในโฟลเดอร์หน้าแล้วลงทะเบียนใน `Project.Layouts` ระบบจะส่ง `PageView` และ `templ.Component` ซึ่งเป็นเนื้อหาของหน้าหรือ layout ชั้นถัดไป ใช้ `@content` เพื่อแสดงเนื้อหาตรงตำแหน่งที่ต้องการ
+- วาง `loading.templ`, `not-found.templ` และ `error.templ` ในโฟลเดอร์หน้า แล้วลงทะเบียนใน `Project.Pages` Kitsune ใช้เทมเพลตที่ใกล้หน้าที่สุดและครอบด้วย layout ของโฟลเดอร์นั้น
+- `TitleFor` ใช้ตั้งชื่อหน้าจากข้อมูลใน loader เช่น ชื่อสินค้า ส่วน error view รับสถานะ HTTP ผ่าน `PageView.Status`
+- Kitsune ยังอ่านเทมเพลต HTML จากโปรเจกต์เดิมและพาธ `templates/routes` ได้
 
 หน้าไฟล์ที่ไม่มี loader และ path parameters ใช้ response cache หนึ่งนาที ส่วนหน้าแบบพารามิเตอร์และหน้าที่มีโมดูลเรนเดอร์ตามคำขอ เว้นแต่ตั้งแคชไว้ในไฟล์ route config
 
@@ -150,8 +149,8 @@ Pages: map[string]core.TemplPage{
 }
 ```
 
-- โมดูลรับ context กับ path parameters ผ่าน `core.PageRequest` และส่งผลลัพธ์มาให้เทมเพลตผ่าน `.Data` คืน `core.ErrPageNotFound` เพื่อแสดง HTTP 404
-- โมดูลลงทะเบียนฟอร์ม POST ผ่าน `Actions` ของ `core.PageModule` ได้ จากเทมเพลตอ้างพาธด้วย `{{.Actions.add}}` ตัวอย่าง todos ล้างแคชหลังบันทึกสำเร็จ
+- โมดูลรับ context กับ path parameters ผ่าน `core.PageRequest` และส่งผลลัพธ์มาให้เทมเพลตผ่าน `PageView.Data` คืน `core.ErrPageNotFound` เพื่อแสดง HTTP 404
+- โมดูลลงทะเบียนฟอร์ม POST ผ่าน `Actions` ของ `core.PageModule` ได้ ส่งพาธจาก `PageView.Actions["add"]` ให้ component ตัวอย่าง todos ล้างแคชหลังบันทึกสำเร็จ
 - ใช้ `revalidate` กำหนดอายุแคชเป็นวินาที หลังหมดอายุ Kitsune ยังส่งหน้าจากแคชได้ในช่วง `stale` และสร้างหน้าใหม่เบื้องหลังหนึ่งครั้งต่อพาธ ตั้ง `revalidate` เป็น `0` เพื่อเรนเดอร์ทุกคำขอ
 - หน้าแคชต้องใช้ข้อมูลสาธารณะที่ไม่ขึ้นกับผู้เข้าชม loader อ่าน query parameters ได้เฉพาะหน้าที่เรนเดอร์ทุกคำขอ ส่วน cache key แยกตามพาธ
 - ใช้ `Services.RevalidatePath("/docs/todos")` หรือ `Services.RevalidateTag("todos")` หลังแก้ข้อมูล ผู้ดูแลเรียก `POST /api/admin/cache/revalidate` ด้วย `X-API-Key` และ JSON `{"path":"/docs/todos"}` หรือ `{"tag":"todos"}` ได้
@@ -166,7 +165,7 @@ Pages: map[string]core.TemplPage{
 {"module": "streamDemo", "stream": true}
 ```
 
-- วาง `loading.html` ไว้ข้าง `page.html` หรือในโฟลเดอร์แม่ `loading.html` ใช้ layout ของโฟลเดอร์ที่ประกาศ และอ่าน `.Params` กับ `.Query` ได้ระหว่างรอ `.Data`
+- วาง `loading.templ` ไว้ข้างหน้า หรือในโฟลเดอร์แม่ แล้วลงทะเบียนใน `Project.Pages` loading view ใช้ layout ของโฟลเดอร์ที่ประกาศและอ่าน `PageView.Params` กับ `PageView.Query` ได้ระหว่างรอ loader
 - เมื่อ loader เสร็จเร็ว Kitsune ส่งหน้าเต็มตามปกติ หากยังไม่เสร็จหลังประมาณ 40 ms จะส่ง HTML ส่วนแรกออกไปก่อน จากนั้นจึงส่งเนื้อหาจริงแทน loading
 - ใช้ `hx-boost="false"` กับลิงก์ที่ต้องการให้เบราว์เซอร์เปิดหน้าแบบ streaming คำขอ HEAD และการนำทางแบบ Kit ที่ใช้ `HX-Request` จะได้รับหน้าเต็มตามเดิม
 - หาก loader ล้มเหลวหลังเริ่มส่งหน้า Kitsune แสดง error boundary ใน HTML ส่วนท้ายและส่งสถานะสุดท้ายใน trailer `X-Kitsune-Stream-Status` ข้อผิดพลาดก่อนเริ่มส่งหน้ายังคงใช้ HTTP 404/500 ตามปกติ

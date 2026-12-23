@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"modernc.org/sqlite"
+
+	"github.com/KCCHDEV/Kisune-WebServer/internal/exampledata"
 )
 
 type user struct {
@@ -18,12 +20,7 @@ type user struct {
 	Created string `json:"created_at"`
 }
 
-type product struct {
-	ID       int    `json:"id"`
-	Name     string `json:"name"`
-	Category string `json:"category"`
-	Price    int    `json:"price"`
-}
+type product = exampledata.Product
 
 const productCount = 10000
 

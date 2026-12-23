@@ -1,0 +1,15 @@
+package products
+
+import "strconv"
+import "github.com/KCCHDEV/Kisune-WebServer/internal/exampledata"
+
+templ Detail(item exampledata.Product) {
+	<h1>{ item.Name }</h1>
+	<dl>
+		<dt>หมวดหมู่</dt>
+		<dd>{ item.Category }</dd>
+		<dt>ราคา</dt>
+		<dd>{ strconv.Itoa(item.Price) } บาท</dd>
+	</dl>
+	<p><a href="/examples/htmx">กลับไปค้นหาสินค้า</a></p>
+}

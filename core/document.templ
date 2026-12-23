@@ -1,0 +1,68 @@
+package core
+
+templ document(p page, asset func(string) string, content templ.Component) {
+	<!DOCTYPE html>
+	<html lang="th">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<title>{ documentTitle(p) }</title>
+			<meta name="description" content={ p.Description }/>
+			<link rel="stylesheet" href={ asset("style.css") }/>
+			<script src={ asset("theme.js") }></script>
+			<script src={ asset("kit.js") } defer></script>
+			if p.LiveReload != "" {
+				<script src="/_kitsune/live-reload.js" data-revision={ p.LiveReload } defer></script>
+			}
+		</head>
+		<body hx-boost="true" hx-ext="preload">
+			<nav class="nav" aria-label="เมนูหลัก">
+				<div class="container nav-inner">
+					<a class="brand" href="/" preload>{ p.Project }</a>
+					if !p.Export {
+						<div class="nav-links">
+							if p.Examples {
+								<a href="/docs" preload>เอกสาร</a>
+								<a href="/examples" preload>ตัวอย่าง</a>
+								<a href="/users" preload>ผู้ใช้</a>
+								<a href="/benchmark" preload>Benchmark</a>
+							} else {
+								<a href="/openapi" preload>API</a>
+							}
+						</div>
+					}
+					<div class="nav-actions">
+						<button class="btn btn-ghost btn-sm" type="button" onclick="toggleTheme()">สลับธีม</button>
+					</div>
+				</div>
+			</nav>
+			<main class={ templ.KV("container page", !p.Wide) }>
+				@content
+			</main>
+			<footer class="footer">
+				<div class="container footer-inner">
+					<a href="/">{ p.Project }</a>
+					if !p.Export {
+						if p.Examples {
+							<a href="/about">เกี่ยวกับ</a>
+						}
+						<a href="/openapi">API</a>
+					}
+				</div>
+			</footer>
+		</body>
+	</html>
+}
+
+templ streamLoading(content templ.Component) {
+	<div data-kitsune-stream-loading>
+		@content
+	</div>
+}
+
+templ streamContent(p page, content templ.Component, scriptURL string) {
+	<div data-kitsune-stream-result data-title={ documentTitle(p) } data-description={ p.Description }>
+		@content
+	</div>
+	<script src={ scriptURL } defer></script>
+}

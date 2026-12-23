@@ -8,7 +8,7 @@ import (
 	"os"
 	"sync"
 
-	"github.com/a-h/templ"
+	"github.com/KCCHDEV/Kisune-WebServer/internal/routeview"
 )
 
 // Project connects application code and embedded assets to the runtime.
@@ -20,6 +20,7 @@ type Project struct {
 	Modules     func(Services) map[string]PageModule
 	Middleware  map[string]Middleware
 	Pages       map[string]TemplPage
+	Layouts     map[string]TemplLayout
 }
 
 // Services are available when configuring page loaders and actions.
@@ -53,8 +54,7 @@ func newSite(project Project) (*site, error) {
 }
 
 // TemplPage connects a path relative to src/pages with a compiled component.
-type TemplPage struct {
-	Title, Description string
-	Wide               bool
-	Render             func(PageView) templ.Component
-}
+type TemplPage = routeview.Page
+
+// TemplLayout wraps the rendered page or nested layout.
+type TemplLayout = routeview.Layout

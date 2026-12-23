@@ -1,0 +1,15 @@
+package docs
+
+templ Index(exported bool) {
+	<h1>เอกสาร Kitsune</h1>
+	<ul>
+		<li><a href="/docs/guides">เริ่มใช้งาน</a></li>
+		<li><a href="/docs/routing">Routing</a></li>
+		<li><a href="/docs/layouts">Layouts</a></li>
+		<li><a href="/docs/loaders">โหลดข้อมูลใน handler</a></li>
+		if !exported {
+			<li><a href="/docs/todos">Server actions</a></li>
+			<li><a href="/openapi">OpenAPI</a></li>
+		}
+	</ul>
+}

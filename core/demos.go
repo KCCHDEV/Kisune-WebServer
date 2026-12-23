@@ -68,6 +68,11 @@ func (app *application) searchProducts(w http.ResponseWriter, r *http.Request) {
 	app.renderFragment(w, 200, "search-results", items)
 }
 
+type productsPage struct {
+	Products []product
+	Next     int
+}
+
 func (app *application) moreProducts(w http.ResponseWriter, r *http.Request) {
 	after, _ := strconv.Atoi(r.URL.Query().Get("after"))
 	items, err := queryList(r.Context(), app.db.reader, scanProduct,
@@ -80,10 +85,7 @@ func (app *application) moreProducts(w http.ResponseWriter, r *http.Request) {
 	if len(items) == 20 {
 		next = items[len(items)-1].ID
 	}
-	app.renderFragment(w, 200, "more-products", struct {
-		Products []product
-		Next     int
-	}{items, next})
+	app.renderFragment(w, 200, "more-products", productsPage{Products: items, Next: next})
 }
 
 func (app *application) validateDemo(w http.ResponseWriter, r *http.Request) {

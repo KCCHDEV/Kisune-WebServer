@@ -12,12 +12,14 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
-	"net/url"
 	"path"
 	"regexp"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/KCCHDEV/Kisune-WebServer/internal/routeview"
+	"github.com/a-h/templ"
 )
 
 type routeTemplate struct {
@@ -27,7 +29,7 @@ type routeTemplate struct {
 	pattern    string
 	params     []string
 	page       *template.Template
-	layouts    []*template.Template
+	layouts    []routeLayout
 	config     routeConfig
 	boundaries routeBoundaries
 	document   *template.Template
@@ -35,27 +37,23 @@ type routeTemplate struct {
 }
 
 type routeBoundary struct {
-	page    *template.Template
-	layouts []*template.Template
+	name      string
+	page      *template.Template
+	component TemplPage
+	layouts   []routeLayout
+}
+
+type routeLayout struct {
+	legacy    *template.Template
+	component TemplLayout
 }
 
 type routeBoundaries struct {
 	notFound, failure []routeBoundary
 }
 
-type PageRequest struct {
-	Params map[string]string
-	Query  url.Values
-}
-
-type PageView struct {
-	PageRequest
-	Data    any
-	Actions map[string]string
-	Content template.HTML
-	Status  int
-	Export  bool
-}
+type PageRequest = routeview.PageRequest
+type PageView = routeview.View
 
 type PageModule struct {
 	Load    func(context.Context, PageRequest) (any, error)
@@ -113,32 +111,32 @@ func (site *site) discoverRouteTrees(trees []fs.FS, funcs template.FuncMap) ([]r
 
 func (site *site) discoverRoutes(source fs.FS, funcs template.FuncMap) ([]routeTemplate, error) {
 	var routes []routeTemplate
-	var visit func(dir, uri string, params []string, layouts []*template.Template, boundaries routeBoundaries, loading routeBoundary) error
-	visit = func(dir, uri string, params []string, layouts []*template.Template, boundaries routeBoundaries, loading routeBoundary) error {
-		layout, err := readRouteTemplate(source, path.Join(dir, "layout.html"), funcs)
+	var visit func(dir, uri string, params []string, layouts []routeLayout, boundaries routeBoundaries, loading routeBoundary) error
+	visit = func(dir, uri string, params []string, layouts []routeLayout, boundaries routeBoundaries, loading routeBoundary) error {
+		layout, err := site.readLayout(source, dir, funcs)
 		if err != nil {
 			return err
 		}
-		if layout != nil {
+		if layout.legacy != nil || layout.component != nil {
 			layouts = append(slices.Clone(layouts), layout)
 		}
-		pending, err := readRouteTemplate(source, path.Join(dir, "loading.html"), funcs)
+		pending, err := site.readBoundary(source, dir, "loading", layouts, funcs)
 		if err != nil {
 			return err
 		}
-		if pending != nil {
-			loading = routeBoundary{page: pending, layouts: layouts}
+		if pending.name != "" {
+			loading = pending
 		}
 		for _, file := range []struct {
 			name string
 			list *[]routeBoundary
-		}{{"not-found.html", &boundaries.notFound}, {"error.html", &boundaries.failure}} {
-			tmpl, err := readRouteTemplate(source, path.Join(dir, file.name), funcs)
+		}{{"not-found", &boundaries.notFound}, {"error", &boundaries.failure}} {
+			boundary, err := site.readBoundary(source, dir, file.name, layouts, funcs)
 			if err != nil {
 				return err
 			}
-			if tmpl != nil {
-				*file.list = append(slices.Clone(*file.list), routeBoundary{page: tmpl, layouts: layouts})
+			if boundary.name != "" {
+				*file.list = append(slices.Clone(*file.list), boundary)
 			}
 		}
 		addPage := func(name, configName, pattern string, parameters []string) error {
@@ -273,6 +271,48 @@ func readRouteTemplate(source fs.FS, name string, funcs template.FuncMap) (*temp
 	return template.New(name).Funcs(funcs).Parse(string(content))
 }
 
+func (site *site) readLayout(source fs.FS, dir string, funcs template.FuncMap) (routeLayout, error) {
+	filename := path.Join(dir, "layout.templ")
+	if found, err := routeFileExists(source, filename); err != nil {
+		return routeLayout{}, err
+	} else if found {
+		layout := site.project.Layouts[filename]
+		if layout == nil {
+			return routeLayout{}, fmt.Errorf("src/pages/%s: register its component in Project.Layouts", filename)
+		}
+		return routeLayout{component: layout}, nil
+	}
+	layout, err := readRouteTemplate(source, path.Join(dir, "layout.html"), funcs)
+	return routeLayout{legacy: layout}, err
+}
+
+func (site *site) readBoundary(source fs.FS, dir, name string, layouts []routeLayout, funcs template.FuncMap) (routeBoundary, error) {
+	filename := path.Join(dir, name+".templ")
+	if found, err := routeFileExists(source, filename); err != nil {
+		return routeBoundary{}, err
+	} else if found {
+		component := site.project.Pages[filename]
+		if component.Render == nil {
+			return routeBoundary{}, fmt.Errorf("src/pages/%s: register its component in Project.Pages", filename)
+		}
+		return routeBoundary{name: filename, component: component, layouts: layouts}, nil
+	}
+	filename = path.Join(dir, name+".html")
+	view, err := readRouteTemplate(source, filename, funcs)
+	if err != nil || view == nil {
+		return routeBoundary{}, err
+	}
+	return routeBoundary{name: filename, page: view, layouts: layouts}, nil
+}
+
+func routeFileExists(source fs.FS, filename string) (bool, error) {
+	info, err := fs.Stat(source, filename)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	return err == nil && !info.IsDir(), err
+}
+
 func readRouteConfig(source fs.FS, name string) (routeConfig, error) {
 	var config routeConfig
 	data, err := fs.ReadFile(source, name)
@@ -357,7 +397,7 @@ func (route routeTemplate) render(ctx context.Context, data PageView, module Pag
 	if err != nil {
 		return nil, err
 	}
-	return route.site.renderPageBytes(route.viewTemplates(), p)
+	return route.site.renderPageBytes(ctx, route.viewTemplates(), p)
 }
 
 func (route routeTemplate) viewTemplates() *template.Template {
@@ -381,25 +421,37 @@ func (route routeTemplate) renderPage(ctx context.Context, data PageView, module
 		data.Data = value
 	}
 	data.Status = http.StatusOK
-	if route.component.Render != nil {
-		var body bytes.Buffer
-		if err := route.component.Render(data).Render(ctx, &body); err != nil {
-			return page{}, err
-		}
-		p, err := wrapRoutePage(&body, route.layouts, &data, route.component.Title)
-		p.Description = route.component.Description
-		p.Wide = route.component.Wide
-		return p, err
-	}
-	return renderRoutePage(route.page, route.layouts, data, "")
+	view := routeBoundary{name: route.name, page: route.page, component: route.component, layouts: route.layouts}
+	return view.render(ctx, data, "")
 }
 
-func renderRoutePage(tmpl *template.Template, layouts []*template.Template, data PageView, title string) (page, error) {
+func (view routeBoundary) render(ctx context.Context, data PageView, title string) (result page, err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			err = fmt.Errorf("%s: render panic: %v", view.name, recovered)
+		}
+	}()
+	if view.component.Render != nil {
+		if view.component.TitleFor != nil {
+			title = view.component.TitleFor(data)
+		} else if view.component.Title != "" {
+			title = view.component.Title
+		}
+		var body bytes.Buffer
+		if err := view.component.Render(data).Render(ctx, &body); err != nil {
+			return page{}, err
+		}
+		p, err := wrapRoutePage(ctx, &body, view.layouts, &data, title)
+		p.Description = view.component.Description
+		p.Wide = view.component.Wide
+		return p, err
+	}
+	tmpl := view.page
 	var body bytes.Buffer
 	if err := tmpl.Execute(&body, data); err != nil {
 		return page{}, err
 	}
-	p, err := wrapRoutePage(&body, layouts, &data, title)
+	p, err := wrapRoutePage(ctx, &body, view.layouts, &data, title)
 	if err != nil {
 		return page{}, err
 	}
@@ -419,12 +471,19 @@ func renderRoutePage(tmpl *template.Template, layouts []*template.Template, data
 	return p, nil
 }
 
-func wrapRoutePage(body *bytes.Buffer, layouts []*template.Template, data *PageView, title string) (page, error) {
+func wrapRoutePage(ctx context.Context, body *bytes.Buffer, layouts []routeLayout, data *PageView, title string) (page, error) {
 	content := template.HTML(body.String()) // Output of an executed HTML template.
 	for i := len(layouts) - 1; i >= 0; i-- {
 		body.Reset()
 		data.Content = content
-		if err := layouts[i].Execute(body, *data); err != nil {
+		layout := layouts[i]
+		var err error
+		if layout.component != nil {
+			err = layout.component(*data, templ.Raw(content)).Render(ctx, body)
+		} else {
+			err = layout.legacy.Execute(body, *data)
+		}
+		if err != nil {
 			return page{}, err
 		}
 		content = template.HTML(body.String())
@@ -440,7 +499,7 @@ func (route routeTemplate) writeError(w http.ResponseWriter, r *http.Request, da
 	w.Header().Set("Cache-Control", "no-store")
 	p, status, ok := route.errorPage(r, data, cause)
 	if ok {
-		body, err := route.site.renderPageBytes(route.viewTemplates(), p)
+		body, err := route.site.renderPageBytes(r.Context(), route.viewTemplates(), p)
 		writeHTML(w, status, body, err)
 		return
 	}
@@ -455,9 +514,9 @@ func (route routeTemplate) errorPage(r *http.Request, data PageView, cause error
 	data.Status = status
 	for i := len(boundaries) - 1; i >= 0; i-- {
 		boundary := boundaries[i]
-		p, err := renderRoutePage(boundary.page, boundary.layouts, data, http.StatusText(status))
+		p, err := boundary.render(r.Context(), data, http.StatusText(status))
 		if err != nil {
-			log.Printf("%s %s: error rendering %s: %v", r.Method, r.URL.Path, boundary.page.Name(), err)
+			log.Printf("%s %s: error rendering %s: %v", r.Method, r.URL.Path, boundary.name, err)
 			continue
 		}
 		if status >= 500 {
@@ -491,8 +550,8 @@ func (app *application) registerFileRoutes(mux *http.ServeMux, routes []routeTem
 		if !ok && route.config.Module != "" {
 			return fmt.Errorf("%s: unknown page module %q", route.name, route.config.Module)
 		}
-		if route.config.Stream && (module.Load == nil || route.loading.page == nil) {
-			return fmt.Errorf("%s: stream requires a loader and an inherited loading.html", route.name)
+		if route.config.Stream && (module.Load == nil || route.loading.name == "") {
+			return fmt.Errorf("%s: stream requires a loader and an inherited loading.templ or loading.html", route.name)
 		}
 		paths, err := route.staticPaths()
 		if err != nil {

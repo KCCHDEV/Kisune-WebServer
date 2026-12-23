@@ -17,9 +17,7 @@ import (
 
 	"github.com/KCCHDEV/Kisune-WebServer/src/api"
 	"github.com/KCCHDEV/Kisune-WebServer/src/pages"
-	"github.com/KCCHDEV/Kisune-WebServer/src/pages/examples/routing"
-	"github.com/KCCHDEV/Kisune-WebServer/src/pages/examples/routing/files"
-	"github.com/a-h/templ"
+
 	"github.com/gorilla/websocket"
 )
 
@@ -245,16 +243,7 @@ const projectName = "Kitsune"
 
 var testSite = sync.OnceValue(func() *site {
 	s, err := newSite(Project{Name: projectName, Examples: true, Files: os.DirFS(".."), RegisterAPI: api.Register,
-		Pages: map[string]TemplPage{
-			"index.templ": {Wide: true, Render: func(PageView) templ.Component { return pages.Home(projectName) }},
-			"templ.templ": {Title: "Templ", Render: func(PageView) templ.Component { return pages.TemplDemo() }},
-			"examples/routing/param_id.templ": {
-				Title: "Path parameter", Render: func(view PageView) templ.Component { return routing.PathParameter(view.Params["id"]) },
-			},
-			"examples/routing/files/catchall_path.templ": {
-				Title: "Wildcard route", Render: func(view PageView) templ.Component { return files.CatchAll(view.Params["path"]) },
-			},
-		},
+		Pages: pages.ExamplePages(projectName), Layouts: pages.ExampleLayouts(),
 	})
 	if err != nil {
 		panic(err)

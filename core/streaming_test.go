@@ -168,3 +168,28 @@ func TestBoostNavigationUsesBufferedStreamRoute(t *testing.T) {
 		t.Fatalf("Kit navigation did not use complete HTML: %v", response.Header())
 	}
 }
+
+func TestTemplRouteStreamsItsLoadingLayout(t *testing.T) {
+	_, handler := testApplication(t)
+	server := httptest.NewServer(handler)
+	defer server.Close()
+	server.Client().Timeout = 4 * time.Second
+	res, err := server.Client().Get(server.URL + "/examples/stream")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	reader := bufio.NewReader(res.Body)
+	prefix, err := reader.ReadString('\n')
+	if err != nil || !strings.Contains(prefix, "data-kitsune-stream-loading") ||
+		!strings.Contains(prefix, "<h1>Streaming SSR</h1>") || strings.Contains(prefix, "สินค้าใน SQLite") {
+		t.Fatalf("unexpected loading chunk: %v: %s", err, prefix)
+	}
+	suffix, err := io.ReadAll(reader)
+	if err != nil || res.StatusCode != http.StatusOK || res.Trailer.Get(streamStatusHeader) != "200" ||
+		!strings.Contains(string(suffix), "data-kitsune-stream-result") ||
+		!strings.Contains(string(suffix), "<h2>สินค้าใน SQLite</h2>") ||
+		!strings.HasSuffix(string(suffix), "</html>") {
+		t.Fatalf("unexpected completed stream: %d %v %v: %s", res.StatusCode, res.Trailer, err, suffix)
+	}
+}

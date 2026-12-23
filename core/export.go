@@ -89,12 +89,12 @@ func (site *site) buildStaticSite(ctx context.Context, sources []fs.FS, public f
 	}
 	if _, exists := files["index.html"]; !exists {
 		slices.SortFunc(links, func(a, b staticLink) int { return strings.Compare(a.URL, b.URL) })
-		files["index.html"], err = site.renderPageBytes(document, page{Title: "หน้าที่เผยแพร่", View: "static-index", Data: links, Export: true})
+		files["index.html"], err = site.renderPageBytes(ctx, document, page{Title: "หน้าที่เผยแพร่", View: "static-index", Data: links, Export: true})
 		if err != nil {
 			return nil, 0, err
 		}
 	}
-	files["404.html"], err = site.renderPageBytes(document, page{Title: "ไม่พบหน้า", View: "error", Data: "ไม่พบหน้า", Export: true})
+	files["404.html"], err = site.renderPageBytes(ctx, document, page{Title: "ไม่พบหน้า", View: "error", Data: "ไม่พบหน้า", Export: true})
 	if err != nil {
 		return nil, 0, err
 	}

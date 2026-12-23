@@ -1,0 +1,15 @@
+package docs
+
+templ Guide(exported bool) {
+	<h1>คู่มือการใช้งาน</h1>
+	<ol>
+		<li>รัน <code>go run ./cmd/dev</code> จากไดเรกทอรีโปรเจกต์</li>
+		<li>
+			เปิด <a href="/">หน้าแรก</a>
+			if !exported {
+				<span>หรือทดสอบ <a href="/api/hello" hx-boost="false">JSON API</a></span>
+			}
+		</li>
+		<li>รัน <code>go test ./...</code> เพื่อตรวจการทำงาน</li>
+	</ol>
+}

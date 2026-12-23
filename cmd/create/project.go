@@ -28,13 +28,15 @@ var sourceFiles = []string{
 	"core/api.go", "core/app.go", "core/benchmark.go", "core/cache.go", "core/demos.go",
 	"core/export.go", "core/file_routes.go", "core/images.go", "core/openapi.go", "core/pages.go",
 	"core/prerender.go", "core/project.go", "core/routing.go", "core/server.go", "core/static.go",
-	"core/store.go", "core/streaming.go", "core/views/site.html", "core/views/demos.html",
-	"core/views/benchmark.html", "src/api/hello.go", "cmd/dev/main.go", "internal/output/tree.go",
+	"core/store.go", "core/streaming.go", "core/document.templ", "core/document_templ.go",
+	"core/site_views.templ", "core/site_views_templ.go", "core/demo_views.templ", "core/demo_views_templ.go",
+	"core/benchmark_views.templ", "core/benchmark_views_templ.go", "internal/exampledata/data.go",
+	"internal/routeview/view.go", "src/api/hello.go", "cmd/dev/main.go", "internal/output/tree.go",
 	"src/pages/templ.templ", "src/pages/templ_templ.go", "src/pages/templ.route.json",
 }
 
 var exampleSources = []string{
-	"project.go",
+	"project.go", "src/pages/example_routes.go",
 	"core/export_test.go", "core/file_routes_test.go", "core/images_test.go", "core/performance_test.go",
 	"core/revalidation_test.go", "core/routing_test.go", "core/server_test.go", "core/store_benchmark_test.go",
 	"core/store_test.go", "core/streaming_test.go",

@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strconv"
 	"time"
+
+	"github.com/a-h/templ"
 )
 
 const (
@@ -70,20 +72,20 @@ func (route routeTemplate) serveStream(appCtx context.Context, w http.ResponseWr
 
 	loadingData := data
 	loadingData.Status = http.StatusOK
-	pending, err := renderRoutePage(route.loading.page, route.loading.layouts, loadingData, "")
+	pending, err := route.loading.render(ctx, loadingData, "")
 	if err != nil {
 		log.Printf("%s %s: rendering loading template: %v", r.Method, r.URL.Path, err)
 		route.waitForBuffered(ctx, w, r, data, results)
 		return
 	}
 	templates := route.viewTemplates()
-	var prefix bytes.Buffer
 	p := route.site.preparePage(pending)
-	if err := templates.ExecuteTemplate(&prefix, "header", p); err != nil {
-		route.waitForBuffered(ctx, w, r, data, results)
-		return
+	loading := streamLoading(route.site.viewComponent(templates, p.View, p.Data))
+	if templates.Lookup("stream-loading") != nil {
+		loading = route.site.viewComponent(templates, "stream-loading", p.Data)
 	}
-	if err := templates.ExecuteTemplate(&prefix, "stream-loading", p.Data); err != nil {
+	prefix, closing, err := route.site.documentParts(ctx, templates, p, loading)
+	if err != nil {
 		route.waitForBuffered(ctx, w, r, data, results)
 		return
 	}
@@ -102,7 +104,7 @@ func (route routeTemplate) serveStream(appCtx context.Context, w http.ResponseWr
 	w.Header().Add("Trailer", streamStatusHeader)
 	controller := http.NewResponseController(w)
 	_ = controller.SetWriteDeadline(time.Now().Add(streamWriteLimit))
-	if _, err := w.Write(prefix.Bytes()); err != nil || controller.Flush() != nil {
+	if _, err := w.Write(append(prefix, '\n')); err != nil || controller.Flush() != nil {
 		return
 	}
 	_ = controller.SetWriteDeadline(time.Time{})
@@ -131,9 +133,20 @@ func (route routeTemplate) serveStream(appCtx context.Context, w http.ResponseWr
 	}
 	final := route.site.preparePage(result.page)
 	var suffix bytes.Buffer
-	renderErr := templates.ExecuteTemplate(&suffix, "stream-result", final)
+	var content templ.Component
+	if templates.Lookup("stream-result") != nil {
+		content = route.site.viewComponent(templates, "stream-result", final)
+	} else {
+		content = streamContent(final, route.site.viewComponent(templates, final.View, final.Data), route.site.assetURL("stream.js"))
+	}
+	// Render a timeout error after the loader context expires.
+	renderErr := content.Render(r.Context(), &suffix)
 	if renderErr == nil {
-		renderErr = templates.ExecuteTemplate(&suffix, "footer", final)
+		if templates.Lookup("footer") != nil {
+			renderErr = templates.ExecuteTemplate(&suffix, "footer", final)
+		} else {
+			_, renderErr = suffix.Write(closing)
+		}
 	}
 	if renderErr != nil {
 		log.Printf("%s %s: render streamed content: %v", r.Method, r.URL.Path, renderErr)
@@ -161,7 +174,7 @@ func (route routeTemplate) writeStreamBuffered(w http.ResponseWriter, r *http.Re
 		route.writeError(w, r, data, result.err)
 		return
 	}
-	body, err := route.site.renderPageBytes(route.viewTemplates(), result.page)
+	body, err := route.site.renderPageBytes(r.Context(), route.viewTemplates(), result.page)
 	if err != nil {
 		route.writeError(w, r, data, err)
 		return

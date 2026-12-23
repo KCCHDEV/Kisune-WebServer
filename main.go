@@ -13,6 +13,7 @@ import (
 
 //go:embed public templates src/pages src/components
 //go:generate go tool templ generate -path ./src
+//go:generate go tool templ generate -path ./core
 var assets embed.FS
 
 func main() {
