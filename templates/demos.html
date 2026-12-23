@@ -1,0 +1,116 @@
+{{define "htmx"}}
+<h1>HTML fragments</h1>
+<section class="card">
+  <h2>ค้นหาสินค้า</h2>
+  <label>ชื่อสินค้า
+    <input type="search" name="q" hx-get="/examples/htmx/search" hx-trigger="input changed delay:250ms" hx-target="#product-search">
+  </label>
+  <div id="product-search" aria-live="polite"></div>
+</section>
+<section class="card">
+  <h2>โหลดสินค้าเพิ่ม</h2>
+  <ul class="list"><li hx-get="/examples/htmx/more" hx-trigger="load" hx-swap="outerHTML">กำลังโหลด…</li></ul>
+</section>
+<button class="btn btn-outline" hx-post="/examples/htmx" hx-target="#clicks">นับคลิก</button>
+<output id="clicks">0</output>
+{{end}}
+
+{{define "search-results"}}
+{{if .}}
+<table class="table">
+  <thead><tr><th>สินค้า</th><th>หมวดหมู่</th><th>ราคา (บาท)</th></tr></thead>
+  <tbody>{{range .}}<tr><td>{{.Name}}</td><td>{{.Category}}</td><td>{{.Price}}</td></tr>{{end}}</tbody>
+</table>
+{{else}}<p>ไม่พบสินค้า</p>{{end}}
+{{end}}
+
+{{define "more-products"}}
+{{range .Products}}<li>{{.Name}} · {{.Price}} บาท</li>{{end}}
+{{if .Next}}<li><button class="btn btn-outline btn-sm" hx-get="/examples/htmx/more?after={{.Next}}" hx-target="closest li" hx-swap="outerHTML">โหลดเพิ่ม</button></li>{{end}}
+{{end}}
+
+{{define "validation"}}
+<h1>Validation</h1>
+<form class="form form-stack card" method="post" action="/examples/validation" hx-post="/examples/validation" hx-target="#validation-result" novalidate>
+  <label>ชื่อ <input name="name" value="ก"></label>
+  <label>อีเมล <input name="email" value="not-an-email"></label>
+  <label>อายุ <input name="age" value="200"></label>
+  <label>แพ็กเกจ <select name="plan"><option value="free">free</option><option value="pro">pro</option></select></label>
+  <button class="btn btn-primary">ส่ง</button>
+  <div id="validation-result" aria-live="polite"></div>
+</form>
+{{end}}
+
+{{define "routing"}}
+<h1>Routing</h1>
+<ul>
+  <li><a href="/examples/routing/42">Path parameter</a></li>
+  <li><a href="/examples/routing/files/docs/start">Wildcard route</a></li>
+</ul>
+{{end}}
+
+{{define "sse"}}
+<h1>Server-Sent Events</h1>
+<section class="card" sse-connect="/examples/sse/stream">
+  <dl class="info-grid">
+    <div><dt>เวลาเซิร์ฟเวอร์</dt><dd sse-swap="clock">–</dd></div>
+    <div><dt>จำนวนผู้เชื่อมต่อ</dt><dd sse-swap="clients">–</dd></div>
+    <div><dt>ราคาตัวอย่าง</dt><dd sse-swap="price">–</dd></div>
+  </dl>
+</section>
+{{end}}
+
+{{define "websocket"}}
+<h1>WebSocket chat</h1>
+<section class="card" ws-connect="/examples/websocket/socket">
+  <ul id="chat-log" class="chat-log" aria-live="polite"><li>กำลังเชื่อมต่อ…</li></ul>
+  <form class="form" ws-send>
+    <label>ชื่อ <input name="name" maxlength="20"></label>
+    <label>ข้อความ <input name="message" required maxlength="200"></label>
+    <button class="btn btn-primary">ส่ง</button>
+  </form>
+</section>
+{{end}}
+
+{{define "upload"}}
+<h1>อัปโหลดไฟล์</h1>
+<p>ตัวอย่างนี้อ่านข้อมูลไฟล์ขนาดไม่เกิน 5 MB แล้วแสดงชื่อ ขนาด และชนิดไฟล์</p>
+<form class="form card" method="post" action="/examples/upload" enctype="multipart/form-data" hx-post="/examples/upload" hx-encoding="multipart/form-data" hx-target="#upload-result">
+  <label>ไฟล์ <input type="file" name="file" required></label>
+  <button class="btn btn-primary">ส่งไฟล์</button>
+  <div id="upload-result" aria-live="polite"></div>
+</form>
+{{end}}
+
+{{define "testing"}}
+<h1>ทดสอบ HTTP</h1>
+<p>ใช้ <code>net/http/httptest</code> ส่งคำขอให้ handler ได้โดยตรง</p>
+<pre><code>go test ./...</code></pre>
+{{end}}
+
+{{define "cache"}}
+<h1>Response cache</h1>
+<p>เปิด <a href="/about">หน้าเกี่ยวกับ</a> เพื่อทดลองอ่านหน้าจากแคช แล้วตรวจ <code>X-Cache</code> กับ <code>ETag</code> ใน Network Inspector</p>
+<p><a href="/api/cache" hx-boost="false">ดูสถิติแคช</a></p>
+{{end}}
+
+{{define "auth"}}
+<h1>Session demo</h1>
+{{if .}}
+<p>รหัสผ่านสำหรับตัวอย่างคือ <code>elysia</code></p>
+<form class="form card" method="post" action="/examples/auth" hx-post="/examples/auth" hx-target="#login-result">
+  <label>ชื่อ <input name="username" maxlength="30" required></label>
+  <label>รหัสผ่าน <input type="password" name="password" required></label>
+  <button class="btn btn-primary">เข้าสู่ระบบ</button>
+  <div id="login-result" aria-live="polite"></div>
+</form>
+{{else}}<p>ตัวอย่างเข้าสู่ระบบเปิดในโหมดพัฒนา</p>{{end}}
+{{end}}
+
+{{define "dashboard"}}
+<h1>Dashboard</h1>
+<p>สวัสดี {{.}}</p>
+<form method="post" action="/examples/auth/logout">
+  <button class="btn btn-outline">ออกจากระบบ</button>
+</form>
+{{end}}

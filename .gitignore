@@ -1,6 +1,7 @@
-node_modules
 *.sqlite
 *.sqlite-*
-core/reload.gen.ts
 .env
 dist
+/Kisune-WebServer
+/Kisune-WebServer.exe
+/Kitsune.exe
