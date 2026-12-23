@@ -25,7 +25,8 @@ type page struct {
 	LiveReload               string
 }
 
-var views = template.Must(template.New("").Funcs(template.FuncMap{"asset": assetURL}).ParseFS(assets, "templates/*.html"))
+var templateFunctions = template.FuncMap{"asset": assetURL, "image": responsiveImage}
+var views = template.Must(template.New("").Funcs(templateFunctions).ParseFS(assets, "templates/*.html"))
 
 var liveReloadRevision = func() string {
 	if os.Getenv("NODE_ENV") == "production" {

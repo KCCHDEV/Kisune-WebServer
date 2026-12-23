@@ -32,6 +32,7 @@ type cachePolicy struct {
 	fresh, stale time.Duration
 	tags         []string
 	revalidate   bool
+	contentName  string
 }
 
 type cacheRender func(context.Context) ([]byte, error)
@@ -59,6 +60,8 @@ type responseCache struct {
 	background                             chan struct{}
 	workers                                sync.WaitGroup
 	closing                                bool
+	maxEntries                             int
+	maxEntryBytes                          int
 }
 
 const maxCachedPages = 256
@@ -67,7 +70,14 @@ const maxCacheKeyBytes = 2048
 const pageRenderTimeout = 5 * time.Second
 
 func newResponseCache() *responseCache {
-	return &responseCache{entries: make(map[string]*cacheSlot), background: make(chan struct{}, 4)}
+	return newBoundedResponseCache(maxCachedPages, maxCachedPageBytes)
+}
+
+func newBoundedResponseCache(maxEntries, maxEntryBytes int) *responseCache {
+	return &responseCache{
+		entries: make(map[string]*cacheSlot), background: make(chan struct{}, 4),
+		maxEntries: maxEntries, maxEntryBytes: maxEntryBytes,
+	}
 }
 
 func (c *responseCache) slot(key string, tags []string) *cacheSlot {
@@ -82,7 +92,7 @@ func (c *responseCache) slot(key string, tags []string) *cacheSlot {
 	if slot = c.entries[key]; slot != nil {
 		return slot
 	}
-	if len(c.entries) >= maxCachedPages {
+	if len(c.entries) >= c.maxEntries {
 		c.remove(c.order.Front().Value.(string))
 	}
 	slot = &cacheSlot{tags: tags, order: c.order.PushBack(key)}
@@ -129,22 +139,29 @@ func (c *responseCache) get(ctx, refreshCtx context.Context, key string, policy 
 	c.misses.Add(1)
 	renderCtx, cancel := context.WithTimeout(refreshCtx, pageRenderTimeout)
 	defer cancel()
-	slot.fill(renderCtx, flight, policy, render)
+	c.fill(renderCtx, key, slot, flight, policy, render)
 	return flight.entry, "MISS", flight.err
 }
 
-func (slot *cacheSlot) fill(ctx context.Context, flight *cacheFlight, policy cachePolicy, render cacheRender) {
+func (c *responseCache) fill(ctx context.Context, key string, slot *cacheSlot, flight *cacheFlight, policy cachePolicy, render cacheRender) {
 	// Keep waiters unblocked even if a user-provided loader panics.
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			flight.err = fmt.Errorf("page loader panic: %v", recovered)
+			flight.err = fmt.Errorf("response generator panic: %v", recovered)
 		}
 		slot.mu.Lock()
-		if flight.err == nil && flight.entry.content != nil && len(flight.entry.content.identity.body) <= maxCachedPageBytes {
+		if flight.err == nil && flight.entry.content != nil && len(flight.entry.content.identity.body) <= c.maxEntryBytes {
 			slot.entry = flight.entry
 			slot.retryAt = time.Time{}
 		} else {
 			slot.retryAt = time.Now().Add(time.Second)
+			if slot.entry.content == nil {
+				c.mu.Lock()
+				if c.entries[key] == slot {
+					c.remove(key)
+				}
+				c.mu.Unlock()
+			}
 		}
 		slot.flight = nil
 		close(flight.done)
@@ -154,8 +171,12 @@ func (slot *cacheSlot) fill(ctx context.Context, flight *cacheFlight, policy cac
 	flight.err = err
 	if err == nil {
 		expires := time.Now().Add(policy.fresh)
+		name := policy.contentName
+		if name == "" {
+			name = "page.html"
+		}
 		flight.entry = cachedResponse{
-			content: newHTTPContent("page.html", body), expires: expires, staleUntil: expires.Add(policy.stale),
+			content: newHTTPContent(name, body), expires: expires, staleUntil: expires.Add(policy.stale),
 		}
 	}
 }
@@ -177,7 +198,7 @@ func (c *responseCache) startRefresh(ctx context.Context, key string, slot *cach
 		defer func() { <-c.background }()
 		ctx, cancel := context.WithTimeout(ctx, pageRenderTimeout)
 		defer cancel()
-		slot.fill(ctx, flight, policy, render)
+		c.fill(ctx, key, slot, flight, policy, render)
 		if flight.err != nil && !errors.Is(ctx.Err(), context.Canceled) {
 			c.refreshErrors.Add(1)
 			log.Printf("refresh page %s: %v", key, flight.err)
@@ -244,6 +265,12 @@ func (app *application) cacheStats(w http.ResponseWriter, r *http.Request) {
 }
 
 func (app *application) cachedHTML(w http.ResponseWriter, r *http.Request, policy cachePolicy, render cacheRender) {
+	if err := app.serveCachedHTML(w, r, policy, render); err != nil {
+		writePageError(w, r, err)
+	}
+}
+
+func (app *application) serveCachedHTML(w http.ResponseWriter, r *http.Request, policy cachePolicy, render cacheRender) error {
 	key := r.URL.EscapedPath()
 	if len(key) > maxCacheKeyBytes {
 		w.Header().Set("Cache-Control", "no-store")
@@ -251,16 +278,14 @@ func (app *application) cachedHTML(w http.ResponseWriter, r *http.Request, polic
 		defer cancel()
 		body, err := render(ctx)
 		if err != nil {
-			writePageError(w, r, err)
-			return
+			return err
 		}
 		writeHTML(w, http.StatusOK, body, nil)
-		return
+		return nil
 	}
 	entry, status, err := app.cache.get(r.Context(), app.ctx, key, policy, render)
 	if err != nil {
-		writePageError(w, r, err)
-		return
+		return err
 	}
 	w.Header().Set("X-Cache", status)
 	if policy.revalidate {
@@ -269,6 +294,7 @@ func (app *application) cachedHTML(w http.ResponseWriter, r *http.Request, polic
 		w.Header().Set("Cache-Control", "public, max-age="+strconv.Itoa(max(0, int(time.Until(entry.expires).Seconds()))))
 	}
 	entry.content.serve(w, r)
+	return nil
 }
 
 func writePageError(w http.ResponseWriter, r *http.Request, err error) {

@@ -25,12 +25,12 @@ type project struct {
 
 var sourceFiles = []string{
 	".gitignore", "LICENSE", "go.sum", "api.go", "benchmark.go", "cache.go",
-	"demos.go", "file_routes.go", "main.go", "openapi.go", "pages.go", "server.go",
+	"demos.go", "file_routes.go", "images.go", "main.go", "openapi.go", "pages.go", "server.go",
 	"static.go", "store.go", "cmd/dev/main.go",
 }
 
 var exampleTests = []string{
-	"file_routes_test.go", "performance_test.go", "revalidation_test.go",
+	"file_routes_test.go", "images_test.go", "performance_test.go", "revalidation_test.go",
 	"server_test.go", "store_benchmark_test.go", "store_test.go",
 }
 

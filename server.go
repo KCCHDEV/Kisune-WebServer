@@ -97,6 +97,7 @@ type application struct {
 	clicks    atomic.Uint64
 	streams   atomic.Int64
 	cache     *responseCache
+	images    *imageOptimizer
 	chat      chatRoom
 	benchSlot chan struct{}
 }
@@ -106,6 +107,7 @@ func newApplication(ctx context.Context, db *database, cfg configuration) *appli
 	return &application{
 		db: db, config: cfg, ctx: ctx, cancel: cancel, started: time.Now(),
 		cache:     newResponseCache(),
+		images:    newImageOptimizer(ctx, assetCatalog),
 		chat:      chatRoom{clients: make(map[*chatClient]struct{})},
 		benchSlot: make(chan struct{}, 1),
 	}
@@ -115,6 +117,7 @@ func (app *application) close() {
 	app.cancel()
 	app.chat.close()
 	app.cache.close()
+	app.images.cache.close()
 }
 
 func (app *application) handler() (http.Handler, error) {
@@ -136,6 +139,7 @@ func (app *application) handler() (http.Handler, error) {
 		mux.HandleFunc("GET /metrics", app.metrics)
 	}
 	mux.HandleFunc("GET /public/{asset...}", staticFile)
+	mux.HandleFunc("GET "+imageEndpoint+"{asset...}", app.images.serve)
 
 	csrf := http.NewCrossOriginProtection()
 	for _, origin := range app.config.allowedOrigins {

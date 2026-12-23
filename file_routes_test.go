@@ -2,11 +2,50 @@ package main
 
 import (
 	"html"
+	"io/fs"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"testing/fstest"
 )
+
+func TestProductErrorBoundaries(t *testing.T) {
+	app, handler := testApplication(t)
+	missing := request(t, handler, "GET", "/examples/products/9999999", "", nil, 404)
+	if !strings.Contains(missing.Body.String(), "<h1>ไม่พบสินค้า</h1>") ||
+		missing.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("missing product did not use its error template: %s", missing.Body)
+	}
+	app.db.reader.Close()
+	broken := request(t, handler, "GET", "/examples/products/1", "", nil, 500)
+	if !strings.Contains(broken.Body.String(), "<h1>โหลดสินค้าไม่สำเร็จ</h1>") ||
+		strings.Contains(broken.Body.String(), "database is closed") ||
+		broken.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("loader failure did not use its error template: %s", broken.Body)
+	}
+}
+
+func TestRouteBoundaryFallsBackToAncestor(t *testing.T) {
+	source := fstest.MapFS{
+		"catalog/layout.html":      {Data: []byte("<section>{{.Content}}</section>")},
+		"catalog/error.html":       {Data: []byte("<h1>Catalog error {{.Status}}</h1>")},
+		"catalog/[id]/layout.html": {Data: []byte("<article>{{.Content}}</article>")},
+		"catalog/[id]/error.html":  {Data: []byte("<p>{{.Data.Invalid.Method}}</p>")},
+		"catalog/[id]/page.html":   {Data: []byte("<h1>{{.Params.id}}</h1>")},
+	}
+	routes, err := discoverFileRoutes(source)
+	if err != nil || len(routes) != 1 {
+		t.Fatalf("route discovery: %v, %v", routes, err)
+	}
+	r := httptest.NewRequest("GET", "/catalog/9", nil)
+	w := httptest.NewRecorder()
+	routes[0].writeError(w, r, routeData{Data: "not a struct"}, fs.ErrPermission)
+	if w.Code != 500 || !strings.Contains(w.Body.String(), "<section><h1>Catalog error 500</h1></section>") ||
+		strings.Contains(w.Body.String(), "<article>") {
+		t.Fatalf("unexpected boundary response: %d: %s", w.Code, w.Body)
+	}
+}
 
 func TestFileRoutes(t *testing.T) {
 	_, handler := testApplication(t)

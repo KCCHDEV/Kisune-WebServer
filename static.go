@@ -3,6 +3,8 @@ package main
 import (
 	"io/fs"
 	"net/http"
+	"net/url"
+	"path"
 	"strings"
 	"sync"
 )
@@ -10,22 +12,34 @@ import (
 type staticAsset struct {
 	content *httpContent
 	version string
+	image   func() (imageInfo, error)
+}
+
+type staticCatalog map[string]func() staticAsset
+
+func (catalog staticCatalog) get(name string) (staticAsset, bool) {
+	if load := catalog[name]; load != nil {
+		return load(), true
+	}
+	return staticAsset{}, false
 }
 
 // The catalog only contains embedded files, so request URLs cannot grow it.
-var assetCatalog = sync.OnceValue(func() map[string]staticAsset {
-	catalog := make(map[string]staticAsset)
-	err := fs.WalkDir(assets, "public", func(path string, entry fs.DirEntry, err error) error {
+var assetCatalog = sync.OnceValue(func() staticCatalog {
+	catalog := make(staticCatalog)
+	err := fs.WalkDir(assets, "public", func(filename string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() {
 			return err
 		}
-		body, err := assets.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		name := strings.TrimPrefix(path, "public/")
-		content := newHTTPContent(name, body)
-		catalog[name] = staticAsset{content: content, version: content.identity.etag[1:17]}
+		name := strings.TrimPrefix(filename, "public/")
+		catalog[name] = sync.OnceValue(func() staticAsset {
+			// The inventory comes from the embedded FS and cannot change.
+			body, err := assets.ReadFile(filename)
+			if err != nil {
+				panic(err)
+			}
+			return newStaticAsset(name, body)
+		})
 		return nil
 	})
 	if err != nil {
@@ -34,23 +48,42 @@ var assetCatalog = sync.OnceValue(func() map[string]staticAsset {
 	return catalog
 })
 
-func assetURL(name string) string {
-	if asset, ok := assetCatalog()[name]; ok {
-		return "/public/" + name + "?v=" + asset.version
+func newStaticAsset(name string, body []byte) staticAsset {
+	content := newHTTPContent(name, body)
+	asset := staticAsset{content: content, version: content.identity.etag[1:17]}
+	switch strings.ToLower(path.Ext(name)) {
+	case ".jpeg", ".jpg", ".png", ".webp":
+		asset.image = sync.OnceValues(func() (imageInfo, error) { return readImageInfo(body) })
 	}
-	return "/public/" + name
+	return asset
+}
+
+func assetURL(name string) string {
+	if asset, ok := assetCatalog().get(name); ok {
+		return assetURLPath("/public/", name) + "?v=" + asset.version
+	}
+	return assetURLPath("/public/", name)
+}
+
+func assetURLPath(prefix, name string) string {
+	u := &url.URL{Path: prefix + name}
+	return strings.ReplaceAll(u.EscapedPath(), ",", "%2C")
 }
 
 func staticFile(w http.ResponseWriter, r *http.Request) {
-	asset, ok := assetCatalog()[r.PathValue("asset")]
+	asset, ok := assetCatalog().get(r.PathValue("asset"))
 	if !ok {
 		http.NotFound(w, r)
 		return
 	}
+	serveVersionedAsset(w, r, asset.content, asset.version)
+}
+
+func serveVersionedAsset(w http.ResponseWriter, r *http.Request, content *httpContent, version string) {
 	maxAge := "public, max-age=300"
-	if r.URL.Query().Get("v") == asset.version {
+	if r.URL.Query().Get("v") == version {
 		maxAge = "public, max-age=31536000, immutable"
 	}
 	w.Header().Set("Cache-Control", maxAge)
-	asset.content.serve(w, r)
+	content.serve(w, r)
 }
