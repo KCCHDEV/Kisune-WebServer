@@ -24,6 +24,7 @@ func openAPI(w http.ResponseWriter, r *http.Request) {
 		{"get", "/api/admin/stats", "สถิติผู้ใช้และเซิร์ฟเวอร์", "200", []string{"401"}},
 		{"get", "/api/admin/system", "ข้อมูลเซิร์ฟเวอร์", "200", []string{"401"}},
 		{"delete", "/api/admin/cache", "ล้าง cache", "200", []string{"401"}},
+		{"post", "/api/admin/cache/revalidate", "ล้าง cache ตามพาธหรือแท็ก", "200", []string{"400", "401", "413", "422"}},
 		{"get", "/api/bench/text", "ข้อความตัวอย่าง", "200", nil},
 		{"get", "/api/bench/json", "JSON ตัวอย่าง", "200", nil},
 		{"get", "/api/bench/db", "อ่านสินค้า SQLite", "200", nil},
@@ -45,7 +46,15 @@ func openAPI(w http.ResponseWriter, r *http.Request) {
 		case strings.HasSuffix(endpoint.path, "/{id}"):
 			operation["parameters"] = []object{{"name": "id", "in": "path", "required": true, "schema": object{"type": "integer", "minimum": 1}}}
 		}
-		if endpoint.method == "post" {
+		switch {
+		case endpoint.path == "/api/admin/cache/revalidate":
+			operation["requestBody"] = object{"required": true, "content": object{"application/json": object{
+				"schema": object{"type": "object", "properties": object{
+					"path": object{"type": "string", "example": "/docs/todos"},
+					"tag":  object{"type": "string", "example": "todos"},
+				}, "oneOf": []object{{"required": []string{"path"}}, {"required": []string{"tag"}}}},
+			}}}
+		case endpoint.method == "post":
 			properties := object{"name": object{"type": "string", "minLength": 1}}
 			required := []string{"name"}
 			if endpoint.path == "/api/users" {

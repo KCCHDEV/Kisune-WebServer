@@ -2,6 +2,9 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"database/sql"
+	"errors"
 	"html/template"
 	"log"
 	"net/http"
@@ -69,8 +72,9 @@ func writeHTML(w http.ResponseWriter, status int, body []byte, err error) {
 }
 
 func (app *application) cachedPage(mux *http.ServeMux, path string, ttl time.Duration, p page) {
+	render := func(context.Context) ([]byte, error) { return pageBytes(p) }
 	mux.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) {
-		app.cachedHTML(w, r, ttl, func() ([]byte, error) { return pageBytes(p) })
+		app.cachedHTML(w, r, cachePolicy{fresh: ttl}, render)
 	})
 }
 
@@ -79,9 +83,6 @@ func (app *application) pageRoutes(mux *http.ServeMux) {
 	app.cachedPage(mux, "/about", 5*time.Minute, page{Title: "เกี่ยวกับ", View: "about"})
 	app.cachedPage(mux, "/examples", 5*time.Minute, page{Title: "ตัวอย่าง", View: "examples"})
 	app.cachedPage(mux, "/docs", 5*time.Minute, page{Title: "เอกสาร", Description: "เอกสาร Kitsune", View: "docs"})
-	mux.HandleFunc("GET /docs/todos", app.listTodos)
-	mux.HandleFunc("POST /docs/todos/_/add", app.createTodo)
-	mux.HandleFunc("POST /docs/todos/_/remove", app.removeTodo)
 	mux.HandleFunc("GET /users", app.listUsers)
 	mux.HandleFunc("POST /users", app.createUser)
 	mux.HandleFunc("GET /users/{id}", app.findUser)
@@ -114,17 +115,33 @@ type todo struct {
 	Text string
 }
 
-func (app *application) listTodos(w http.ResponseWriter, r *http.Request) {
-	list, err := queryList(r.Context(), app.db, func(row scanner) (todo, error) {
+func (app *application) pageModules() map[string]pageModule {
+	return map[string]pageModule{
+		"todos": {load: app.loadTodos, actions: map[string]http.HandlerFunc{
+			"add": app.createTodo, "remove": app.removeTodo,
+		}},
+		"product": {load: app.loadProduct},
+	}
+}
+
+func (app *application) loadProduct(ctx context.Context, request pageRequest) (any, error) {
+	id, err := strconv.ParseInt(request.Params["id"], 10, 64)
+	if err != nil || id < 1 {
+		return nil, errPageNotFound
+	}
+	item, err := scanProduct(app.db.QueryRowContext(ctx, "SELECT id,name,category,price FROM products WHERE id = ?", id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, errPageNotFound
+	}
+	return item, err
+}
+
+func (app *application) loadTodos(ctx context.Context, _ pageRequest) (any, error) {
+	return queryList(ctx, app.db, func(row scanner) (todo, error) {
 		var item todo
 		err := row.Scan(&item.ID, &item.Text)
 		return item, err
 	}, "SELECT id,text FROM todos ORDER BY id")
-	if err != nil {
-		internalError(w, r, err)
-		return
-	}
-	renderPage(w, 200, page{Title: "Server actions", View: "todos", Data: list})
 }
 
 func (app *application) createTodo(w http.ResponseWriter, r *http.Request) {
@@ -141,6 +158,7 @@ func (app *application) createTodo(w http.ResponseWriter, r *http.Request) {
 		internalError(w, r, err)
 		return
 	}
+	app.cache.revalidateTag("todos")
 	redirect(w, r, "/docs/todos")
 }
 
@@ -154,5 +172,6 @@ func (app *application) removeTodo(w http.ResponseWriter, r *http.Request) {
 		internalError(w, r, err)
 		return
 	}
+	app.cache.revalidateTag("todos")
 	redirect(w, r, "/docs/todos")
 }

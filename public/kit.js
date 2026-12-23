@@ -254,6 +254,7 @@
     return fetch(u, init).then(function (res) {
       return res.text().then(function (text) {
         done()
+        if (res.ok && verb !== 'get') preloaded.clear()
         var xhr = { status: res.status, getResponseHeader: function (n) { return res.headers.get(n) } }
         emit(el, 'htmx:afterRequest', { elt: el, successful: res.ok, xhr: xhr })
 
@@ -448,7 +449,10 @@
   function fetchPage(u, extra) {
     var key = u.href
     var hit = !extra && preloaded.get(key)
-    if (hit && Date.now() - hit.at < PRELOAD_TTL) return hit.promise
+    if (hit) {
+      preloaded.delete(key)
+      if (Date.now() - hit.at < PRELOAD_TTL) return hit.promise
+    }
     var init = Object.assign({ credentials: 'same-origin', headers: { 'HX-Request': 'true', 'HX-Boosted': 'true', 'HX-Target': 'body', 'HX-Current-URL': location.href } }, extra)
     return fetch(u, init).then(function (res) {
       return res.text().then(function (text) {
@@ -496,7 +500,11 @@
     var btn = form.querySelector('[type=submit]')
     if (btn) btn.disabled = true
     return fetchPage(u, extra).then(
-      function (page) { if (btn) btn.disabled = false; show(page, true) },
+      function (page) {
+        if (btn) btn.disabled = false
+        if (page.status < 400) preloaded.clear()
+        show(page, true)
+      },
       function () { if (btn) btn.disabled = false; form.submit() },
     )
   }
@@ -536,7 +544,10 @@
     var hit = preloaded.get(u.href)
     if (hit && Date.now() - hit.at < PRELOAD_TTL) return
     var promise = fetchPage(u, {})
-    promise.catch(function () { preloaded.delete(u.href) })
+    promise.catch(function () {
+      var current = preloaded.get(u.href)
+      if (current && current.promise === promise) preloaded.delete(u.href)
+    })
     preloaded.set(u.href, { at: Date.now(), promise: promise })
   }
 

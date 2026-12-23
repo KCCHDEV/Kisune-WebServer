@@ -14,10 +14,11 @@ import (
 
 func (app *application) benchRoutes(mux *http.ServeMux) {
 	app.cachedPage(mux, "/benchmark", 10*time.Second, page{Title: "ทดสอบความเร็ว", View: "benchmark"})
+	renderLive := func(context.Context) ([]byte, error) {
+		return pageBytes(page{Title: "สถานะเซิร์ฟเวอร์", View: "bench-info", Data: app.serverInfo()})
+	}
 	mux.HandleFunc("GET /benchmark/live", func(w http.ResponseWriter, r *http.Request) {
-		app.cachedHTML(w, r, 10*time.Second, func() ([]byte, error) {
-			return pageBytes(page{Title: "สถานะเซิร์ฟเวอร์", View: "bench-info", Data: app.serverInfo()})
-		})
+		app.cachedHTML(w, r, cachePolicy{fresh: 10 * time.Second}, renderLive)
 	})
 	mux.HandleFunc("POST /benchmark", app.inProcess)
 	mux.HandleFunc("GET /api/bench/inprocess", app.inProcess)
@@ -48,16 +49,17 @@ func (app *application) benchRoutes(mux *http.ServeMux) {
 		}
 		renderFragment(w, 200, "product-table", list)
 	})
+	renderProducts := func(ctx context.Context) ([]byte, error) {
+		list, err := app.benchProducts(ctx)
+		if err != nil {
+			return nil, err
+		}
+		var output strings.Builder
+		err = views.ExecuteTemplate(&output, "product-table", list)
+		return []byte(output.String()), err
+	}
 	mux.HandleFunc("GET /api/bench/cached", func(w http.ResponseWriter, r *http.Request) {
-		app.cachedHTML(w, r, time.Minute, func() ([]byte, error) {
-			list, err := app.benchProducts(r.Context())
-			if err != nil {
-				return nil, err
-			}
-			var output strings.Builder
-			err = views.ExecuteTemplate(&output, "product-table", list)
-			return []byte(output.String()), err
-		})
+		app.cachedHTML(w, r, cachePolicy{fresh: time.Minute}, renderProducts)
 	})
 }
 

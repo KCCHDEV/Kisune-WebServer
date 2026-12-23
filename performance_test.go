@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -29,13 +30,15 @@ func TestAssetVersionsAndRanges(t *testing.T) {
 }
 
 func TestCacheClearDuringRender(t *testing.T) {
-	cache := responseCache{entries: make(map[string]*cacheSlot)}
+	cache := newResponseCache()
+	ctx := context.Background()
+	policy := cachePolicy{fresh: time.Minute}
 	started := make(chan struct{})
 	finish := make(chan struct{})
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_, _, _ = cache.get("/a", time.Minute, func() ([]byte, error) {
+		_, _, _ = cache.get(ctx, ctx, "/a", policy, func(context.Context) ([]byte, error) {
 			close(started)
 			<-finish
 			return []byte("old"), nil
@@ -48,9 +51,9 @@ func TestCacheClearDuringRender(t *testing.T) {
 	}()
 	second := make(chan cachedResponse, 1)
 	go func() {
-		_, _, _ = cache.get("/b", time.Minute, func() ([]byte, error) { return []byte("other"), nil })
+		_, _, _ = cache.get(ctx, ctx, "/b", policy, func(context.Context) ([]byte, error) { return []byte("other"), nil })
 		cache.clear()
-		entry, _, _ := cache.get("/a", time.Minute, func() ([]byte, error) { return []byte("new"), nil })
+		entry, _, _ := cache.get(ctx, ctx, "/a", policy, func(context.Context) ([]byte, error) { return []byte("new"), nil })
 		second <- entry
 	}()
 	select {

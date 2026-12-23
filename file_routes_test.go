@@ -37,7 +37,7 @@ func TestFileRouteNestedLayouts(t *testing.T) {
 	}
 	r, _ := http.NewRequest("GET", "/coffee/latte", nil)
 	r.SetPathValue("name", "latte & cream")
-	body, err := routes[0].render(r)
+	body, err := routes[0].render(r.Context(), routes[0].data(r, pageModule{}, false), pageModule{})
 	if err != nil {
 		t.Fatal(err)
 	}

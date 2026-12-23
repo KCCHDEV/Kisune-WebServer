@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 	"net/mail"
+	"net/url"
 	"runtime"
 	"strconv"
 	"strings"
@@ -55,10 +56,43 @@ func (app *application) apiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/admin/cache", app.requireAdmin(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"ok": true, "removed": app.cache.clear()})
 	}))
+	mux.HandleFunc("POST /api/admin/cache/revalidate", app.requireAdmin(app.revalidateCache))
 	mux.HandleFunc("GET /api/admin/stats", app.requireAdmin(app.adminStats))
 	mux.HandleFunc("GET /api/admin/system", app.requireAdmin(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, app.serverInfo())
 	}))
+}
+
+func (app *application) revalidateCache(w http.ResponseWriter, r *http.Request) {
+	var input struct {
+		Path string `json:"path"`
+		Tag  string `json:"tag"`
+	}
+	if err := decodeBody(r, &input); err != nil {
+		bodyError(w, r, err)
+		return
+	}
+	if (input.Path == "") == (input.Tag == "") {
+		validationError(w, r, []validationIssue{{"path/tag", "ระบุ path หรือ tag เพียงอย่างเดียว"}})
+		return
+	}
+	var removed int
+	if input.Path != "" {
+		path, err := url.ParseRequestURI(input.Path)
+		if err != nil || len(input.Path) > maxCacheKeyBytes || path.IsAbs() || path.ForceQuery || path.RawQuery != "" ||
+			!strings.HasPrefix(input.Path, "/") || strings.HasPrefix(input.Path, "//") || strings.Contains(input.Path, "#") {
+			validationError(w, r, []validationIssue{{"path", "ระบุเฉพาะพาธของหน้า เช่น /docs/todos"}})
+			return
+		}
+		removed = app.cache.revalidatePath(path.EscapedPath())
+	} else {
+		if !cacheTag.MatchString(input.Tag) {
+			validationError(w, r, []validationIssue{{"tag", "รูปแบบแท็กไม่ถูกต้อง"}})
+			return
+		}
+		removed = app.cache.revalidateTag(input.Tag)
+	}
+	writeJSON(w, 200, map[string]any{"ok": true, "removed": removed})
 }
 
 const userFields = "id, name, email, created_at"

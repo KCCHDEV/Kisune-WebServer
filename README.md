@@ -43,7 +43,26 @@ Benchmark นี้วัด HTTP handler ใน process หลังอุ่�
 - `[...path]` จับเส้นทางส่วนที่เหลือ และ `(group)` จัดกลุ่มไฟล์โดยไม่มีชื่อโฟลเดอร์อยู่ใน URL
 - `layout.html` ครอบหน้าภายในโฟลเดอร์และโฟลเดอร์ลูก วาง `{{.Content}}` ตรงตำแหน่งที่ต้องการแสดงเนื้อหา
 - ใช้ `{{define "title"}}…{{end}}` และ `{{define "description"}}…{{end}}` ตั้ง metadata
-- หน้าไฟล์ที่ไม่มีพารามิเตอร์ใช้ response cache หนึ่งนาที ส่วนหน้าแบบพารามิเตอร์เรนเดอร์ตามคำขอ
+- หน้าไฟล์แบบคงที่ที่ไม่มีโมดูลใช้ response cache หนึ่งนาที ส่วนหน้าแบบพารามิเตอร์และหน้าที่มีโมดูลจะเรนเดอร์ตามคำขอ เว้นแต่จะกำหนดแคชไว้ใน `route.json`
+
+### โหลดข้อมูลและบันทึกข้อมูลจากหน้า
+
+เพิ่มโมดูลใน `pageModules()` แล้วระบุชื่อในไฟล์ `route.json` ข้าง `page.html` ตัวอย่างที่ใช้งานจริงอยู่ที่ `/docs/todos` และ `/examples/products/1`
+
+```json
+{
+  "module": "todos",
+  "cache": { "revalidate": 30, "stale": 60, "tags": ["todos"] }
+}
+```
+
+- โมดูลรับ context กับ path parameters ผ่าน `pageRequest` และส่งผลลัพธ์มาให้เทมเพลตผ่าน `.Data` คืน `errPageNotFound` เพื่อแสดง HTTP 404
+- โมดูลลงทะเบียนฟอร์ม POST ผ่าน `actions` ของ `pageModule` ได้ จากเทมเพลตอ้างพาธด้วย `{{.Actions.add}}` ตัวอย่าง todos ล้างแคชหลังบันทึกสำเร็จ
+- ใช้ `revalidate` กำหนดอายุแคชเป็นวินาที หลังหมดอายุ Kitsune ยังส่งหน้าจากแคชได้ในช่วง `stale` และสร้างหน้าใหม่เบื้องหลังหนึ่งครั้งต่อพาธ ตั้ง `revalidate` เป็น `0` เพื่อเรนเดอร์ทุกคำขอ
+- หน้าแคชต้องใช้ข้อมูลสาธารณะที่ไม่ขึ้นกับผู้เข้าชม loader อ่าน query parameters ได้เฉพาะหน้าที่เรนเดอร์ทุกคำขอ ส่วน cache key แยกตามพาธ
+- ใช้ `app.cache.revalidatePath("/docs/todos")` หรือ `app.cache.revalidateTag("todos")` หลังแก้ข้อมูล ผู้ดูแลเรียก `POST /api/admin/cache/revalidate` ด้วย `X-API-Key` และ JSON `{"path":"/docs/todos"}` หรือ `{"tag":"todos"}` ได้
+
+คำตอบจากหน้าไฟล์ที่กำหนดแคชผ่าน `route.json` มี `ETag` และขอให้เบราว์เซอร์ตรวจสอบกับเซิร์ฟเวอร์ก่อนใช้ซ้ำ ตรวจสถานะทาง `X-Cache` ได้จากค่า `MISS`, `HIT` และ `STALE` แต่ละ process เก็บแคชได้ 256 พาธ โดยเก็บ HTML ที่มีขนาดไม่เกิน 512 KiB ต่อพาธ
 
 | เส้นทาง | การทำงาน |
 | --- | --- |
@@ -53,7 +72,7 @@ Benchmark นี้วัด HTTP handler ใน process หลังอุ่�
 | `/openapi`, `/openapi/json` | เอกสาร API และ OpenAPI JSON |
 | `/benchmark`, `/api/bench/*` | ทดสอบ HTTP และวัด handler ใน process |
 | `/healthz`, `/readyz` | ตรวจ process และความพร้อมของ SQLite |
-| `/api/admin/stats`, `/api/admin/system`, `/api/admin/cache` | อ่านข้อมูลเซิร์ฟเวอร์และล้างแคชด้วย `X-API-Key` |
+| `/api/admin/stats`, `/api/admin/system`, `/api/admin/cache`, `/api/admin/cache/revalidate` | อ่านข้อมูลเซิร์ฟเวอร์และล้างแคชด้วย `X-API-Key` |
 
 ## การตั้งค่า
 

@@ -2,12 +2,16 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"html"
 	"html/template"
+	"io"
 	"io/fs"
 	"net/http"
+	"net/url"
 	"path"
 	"regexp"
 	"strings"
@@ -19,15 +23,41 @@ type routeTemplate struct {
 	params  []string
 	page    *template.Template
 	layouts []*template.Template
+	config  routeConfig
+}
+
+type pageRequest struct {
+	Params map[string]string
+	Query  url.Values
 }
 
 type routeData struct {
-	Params  map[string]string
+	pageRequest
+	Data    any
+	Actions map[string]string
 	Content template.HTML
 }
 
+type pageModule struct {
+	load    func(context.Context, pageRequest) (any, error)
+	actions map[string]http.HandlerFunc
+}
+
+type routeConfig struct {
+	Module string            `json:"module"`
+	Cache  *routeCacheConfig `json:"cache"`
+}
+
+type routeCacheConfig struct {
+	Revalidate int      `json:"revalidate"`
+	Stale      int      `json:"stale"`
+	Tags       []string `json:"tags"`
+}
+
+var errPageNotFound = errors.New("page not found")
 var parameter = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z_0-9]*$`)
 var routeFolder = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
+var cacheTag = regexp.MustCompile(`^[a-zA-Z0-9_:-]{1,64}$`)
 
 func discoverFileRoutes(source fs.FS) ([]routeTemplate, error) {
 	var routes []routeTemplate
@@ -45,11 +75,15 @@ func discoverFileRoutes(source fs.FS) ([]routeTemplate, error) {
 			return err
 		}
 		if tmpl != nil {
+			config, err := readRouteConfig(source, path.Join(dir, "route.json"))
+			if err != nil {
+				return err
+			}
 			pattern := uri
 			if pattern == "" {
 				pattern = "/{$}"
 			}
-			routes = append(routes, routeTemplate{pattern: pattern, params: params, page: tmpl, layouts: layouts})
+			routes = append(routes, routeTemplate{pattern: pattern, params: params, page: tmpl, layouts: layouts, config: config})
 		}
 		entries, err := fs.ReadDir(source, dir)
 		if err != nil {
@@ -112,10 +146,83 @@ func readRouteTemplate(source fs.FS, name string) (*template.Template, error) {
 	return template.New(name).Funcs(template.FuncMap{"asset": assetURL}).Parse(string(content))
 }
 
-func (route routeTemplate) render(r *http.Request) ([]byte, error) {
-	data := routeData{Params: make(map[string]string, len(route.params))}
+func readRouteConfig(source fs.FS, name string) (routeConfig, error) {
+	var config routeConfig
+	data, err := fs.ReadFile(source, name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return config, nil
+	}
+	if err != nil {
+		return config, err
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&config); err != nil {
+		return config, fmt.Errorf("%s: %w", name, err)
+	}
+	if err := decoder.Decode(new(any)); err != io.EOF {
+		return config, fmt.Errorf("%s: expected a single JSON value", name)
+	}
+	c := config.Cache
+	if c == nil {
+		return config, nil
+	}
+	const maxSeconds = 86400
+	if c.Revalidate < 0 || c.Revalidate > maxSeconds || c.Stale < 0 || c.Stale > maxSeconds {
+		return config, fmt.Errorf("%s: cache revalidate and stale must be between 0 and %d seconds", name, maxSeconds)
+	}
+	if len(c.Tags) > 16 || (c.Revalidate == 0 && (c.Stale > 0 || len(c.Tags) > 0)) {
+		return config, fmt.Errorf("%s: stale responses and up to 16 tags require a positive revalidate interval", name)
+	}
+	for _, tag := range c.Tags {
+		if !cacheTag.MatchString(tag) {
+			return config, fmt.Errorf("%s: invalid cache tag %q", name, tag)
+		}
+	}
+	return config, nil
+}
+
+func (route routeTemplate) policy() cachePolicy {
+	if c := route.config.Cache; c != nil {
+		return cachePolicy{fresh: time.Duration(c.Revalidate) * time.Second, stale: time.Duration(c.Stale) * time.Second, tags: c.Tags, revalidate: true}
+	}
+	if route.config.Module == "" && len(route.params) == 0 {
+		return cachePolicy{fresh: time.Minute}
+	}
+	return cachePolicy{}
+}
+
+func (route routeTemplate) data(r *http.Request, module pageModule, cacheable bool) routeData {
+	var data routeData
+	if len(route.params) > 0 {
+		data.Params = make(map[string]string, len(route.params))
+	}
 	for _, name := range route.params {
 		data.Params[name] = r.PathValue(name)
+	}
+	if !cacheable {
+		data.Query = r.URL.Query()
+	}
+	if len(module.actions) > 0 {
+		data.Actions = make(map[string]string, len(module.actions))
+		for name := range module.actions {
+			data.Actions[name] = actionPath(r.URL.EscapedPath(), name)
+		}
+	}
+	return data
+}
+
+func actionPath(base, name string) string {
+	return strings.TrimSuffix(base, "/") + "/_/" + name
+}
+
+func (route routeTemplate) render(ctx context.Context, data routeData, module pageModule) ([]byte, error) {
+	if module.load != nil {
+		value, err := module.load(ctx, data.pageRequest)
+		if err != nil {
+			return nil, err
+		}
+		data.Data = value
 	}
 	var body bytes.Buffer
 	if err := route.page.Execute(&body, data); err != nil {
@@ -156,17 +263,38 @@ func (app *application) fileRoutes(mux *http.ServeMux) error {
 	if err != nil {
 		return err
 	}
+	modules := app.pageModules()
 	for _, route := range routes {
+		module, ok := modules[route.config.Module]
+		if !ok && route.config.Module != "" {
+			return fmt.Errorf("%s: unknown page module %q", route.page.Name(), route.config.Module)
+		}
+		policy := route.policy()
+		cacheable := policy.fresh > 0
 		handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if len(route.params) == 0 {
-				app.cachedHTML(w, r, time.Minute, func() ([]byte, error) { return route.render(r) })
+			data := route.data(r, module, cacheable)
+			if cacheable {
+				app.cachedHTML(w, r, policy, func(ctx context.Context) ([]byte, error) { return route.render(ctx, data, module) })
 				return
 			}
-			body, err := route.render(r)
-			writeHTML(w, http.StatusOK, body, err)
+			w.Header().Set("Cache-Control", "no-store")
+			body, err := route.render(r.Context(), data, module)
+			if err != nil {
+				writePageError(w, r, err)
+				return
+			}
+			writeHTML(w, http.StatusOK, body, nil)
 		})
 		if err := registerFileRoute(mux, "GET "+route.pattern, handler); err != nil {
 			return fmt.Errorf("%s: %w", route.page.Name(), err)
+		}
+		for name, action := range module.actions {
+			if !routeFolder.MatchString(name) || strings.HasSuffix(route.pattern, "...}") {
+				return fmt.Errorf("%s: cannot register action %q for %s", route.page.Name(), name, route.pattern)
+			}
+			if err := registerFileRoute(mux, "POST "+actionPath(strings.TrimSuffix(route.pattern, "{$}"), name), action); err != nil {
+				return fmt.Errorf("%s: %w", route.page.Name(), err)
+			}
 		}
 	}
 	return nil

@@ -19,13 +19,13 @@
 {{if .}}
 <table class="table">
   <thead><tr><th>สินค้า</th><th>หมวดหมู่</th><th>ราคา (บาท)</th></tr></thead>
-  <tbody>{{range .}}<tr><td>{{.Name}}</td><td>{{.Category}}</td><td>{{.Price}}</td></tr>{{end}}</tbody>
+  <tbody>{{range .}}<tr><td><a href="/examples/products/{{.ID}}">{{.Name}}</a></td><td>{{.Category}}</td><td>{{.Price}}</td></tr>{{end}}</tbody>
 </table>
 {{else}}<p>ไม่พบสินค้า</p>{{end}}
 {{end}}
 
 {{define "more-products"}}
-{{range .Products}}<li>{{.Name}} · {{.Price}} บาท</li>{{end}}
+{{range .Products}}<li><a href="/examples/products/{{.ID}}">{{.Name}}</a> · {{.Price}} บาท</li>{{end}}
 {{if .Next}}<li><button class="btn btn-outline btn-sm" hx-get="/examples/htmx/more?after={{.Next}}" hx-target="closest li" hx-swap="outerHTML">โหลดเพิ่ม</button></li>{{end}}
 {{end}}
 

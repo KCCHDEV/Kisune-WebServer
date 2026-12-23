@@ -3,11 +3,16 @@ package main
 import (
 	"bytes"
 	"compress/gzip"
+	"container/list"
+	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
+	"log"
 	"mime"
 	"net/http"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -18,22 +23,54 @@ import (
 )
 
 type cachedResponse struct {
-	content *httpContent
-	expires time.Time
+	content    *httpContent
+	expires    time.Time
+	staleUntil time.Time
+}
+
+type cachePolicy struct {
+	fresh, stale time.Duration
+	tags         []string
+	revalidate   bool
+}
+
+type cacheRender func(context.Context) ([]byte, error)
+
+type cacheFlight struct {
+	done  chan struct{}
+	entry cachedResponse
+	err   error
 }
 
 type cacheSlot struct {
-	mu    sync.Mutex
-	entry cachedResponse
+	mu      sync.Mutex
+	entry   cachedResponse
+	flight  *cacheFlight
+	retryAt time.Time
+	tags    []string
+	order   *list.Element
 }
 
 type responseCache struct {
-	mu           sync.RWMutex
-	entries      map[string]*cacheSlot
-	hits, misses atomic.Uint64
+	mu                                     sync.RWMutex
+	entries                                map[string]*cacheSlot
+	order                                  list.List
+	hits, misses, staleHits, refreshErrors atomic.Uint64
+	background                             chan struct{}
+	workers                                sync.WaitGroup
+	closing                                bool
 }
 
-func (c *responseCache) slot(key string) *cacheSlot {
+const maxCachedPages = 256
+const maxCachedPageBytes = 512 << 10
+const maxCacheKeyBytes = 2048
+const pageRenderTimeout = 5 * time.Second
+
+func newResponseCache() *responseCache {
+	return &responseCache{entries: make(map[string]*cacheSlot), background: make(chan struct{}, 4)}
+}
+
+func (c *responseCache) slot(key string, tags []string) *cacheSlot {
 	c.mu.RLock()
 	slot := c.entries[key]
 	c.mu.RUnlock()
@@ -42,27 +79,148 @@ func (c *responseCache) slot(key string) *cacheSlot {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.entries[key] == nil {
-		c.entries[key] = &cacheSlot{}
+	if slot = c.entries[key]; slot != nil {
+		return slot
 	}
-	return c.entries[key]
+	if len(c.entries) >= maxCachedPages {
+		c.remove(c.order.Front().Value.(string))
+	}
+	slot = &cacheSlot{tags: tags, order: c.order.PushBack(key)}
+	c.entries[key] = slot
+	return slot
 }
 
-func (c *responseCache) get(key string, ttl time.Duration, render func() ([]byte, error)) (cachedResponse, bool, error) {
-	slot := c.slot(key)
+func (c *responseCache) get(ctx, refreshCtx context.Context, key string, policy cachePolicy, render cacheRender) (cachedResponse, string, error) {
+	slot := c.slot(key, policy.tags)
+	now := time.Now()
 	slot.mu.Lock()
-	defer slot.mu.Unlock()
-	if time.Now().Before(slot.entry.expires) {
+	entry := slot.entry
+	if now.Before(entry.expires) {
+		slot.mu.Unlock()
 		c.hits.Add(1)
-		return slot.entry, true, nil
+		return entry, "HIT", nil
 	}
+	if now.Before(entry.staleUntil) {
+		if slot.flight == nil && !now.Before(slot.retryAt) {
+			flight := &cacheFlight{done: make(chan struct{})}
+			if c.startRefresh(refreshCtx, key, slot, flight, policy, render) {
+				slot.flight = flight
+			}
+		}
+		slot.mu.Unlock()
+		c.staleHits.Add(1)
+		return entry, "STALE", nil
+	}
+	if flight := slot.flight; flight != nil {
+		slot.mu.Unlock()
+		select {
+		case <-flight.done:
+			if flight.err == nil {
+				c.hits.Add(1)
+			}
+			return flight.entry, "HIT", flight.err
+		case <-ctx.Done():
+			return cachedResponse{}, "", ctx.Err()
+		}
+	}
+	flight := &cacheFlight{done: make(chan struct{})}
+	slot.flight = flight
+	slot.mu.Unlock()
 	c.misses.Add(1)
-	body, err := render()
-	if err != nil {
-		return cachedResponse{}, false, err
+	renderCtx, cancel := context.WithTimeout(refreshCtx, pageRenderTimeout)
+	defer cancel()
+	slot.fill(renderCtx, flight, policy, render)
+	return flight.entry, "MISS", flight.err
+}
+
+func (slot *cacheSlot) fill(ctx context.Context, flight *cacheFlight, policy cachePolicy, render cacheRender) {
+	// Keep waiters unblocked even if a user-provided loader panics.
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			flight.err = fmt.Errorf("page loader panic: %v", recovered)
+		}
+		slot.mu.Lock()
+		if flight.err == nil && flight.entry.content != nil && len(flight.entry.content.identity.body) <= maxCachedPageBytes {
+			slot.entry = flight.entry
+			slot.retryAt = time.Time{}
+		} else {
+			slot.retryAt = time.Now().Add(time.Second)
+		}
+		slot.flight = nil
+		close(flight.done)
+		slot.mu.Unlock()
+	}()
+	body, err := render(ctx)
+	flight.err = err
+	if err == nil {
+		expires := time.Now().Add(policy.fresh)
+		flight.entry = cachedResponse{
+			content: newHTTPContent("page.html", body), expires: expires, staleUntil: expires.Add(policy.stale),
+		}
 	}
-	slot.entry = cachedResponse{content: newHTTPContent("page.html", body), expires: time.Now().Add(ttl)}
-	return slot.entry, false, nil
+}
+
+func (c *responseCache) startRefresh(ctx context.Context, key string, slot *cacheSlot, flight *cacheFlight, policy cachePolicy, render cacheRender) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.closing || ctx.Err() != nil {
+		return false
+	}
+	select {
+	case c.background <- struct{}{}:
+	default:
+		return false
+	}
+	c.workers.Add(1)
+	go func() {
+		defer c.workers.Done()
+		defer func() { <-c.background }()
+		ctx, cancel := context.WithTimeout(ctx, pageRenderTimeout)
+		defer cancel()
+		slot.fill(ctx, flight, policy, render)
+		if flight.err != nil && !errors.Is(ctx.Err(), context.Canceled) {
+			c.refreshErrors.Add(1)
+			log.Printf("refresh page %s: %v", key, flight.err)
+		}
+	}()
+	return true
+}
+
+func (c *responseCache) close() {
+	c.mu.Lock()
+	c.closing = true
+	c.mu.Unlock()
+	c.workers.Wait()
+}
+
+func (c *responseCache) remove(key string) bool {
+	slot, ok := c.entries[key]
+	if ok {
+		delete(c.entries, key)
+		c.order.Remove(slot.order)
+	}
+	return ok
+}
+
+func (c *responseCache) revalidatePath(key string) int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.remove(key) {
+		return 1
+	}
+	return 0
+}
+
+func (c *responseCache) revalidateTag(tag string) int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var removed int
+	for key, slot := range c.entries {
+		if slices.Contains(slot.tags, tag) && c.remove(key) {
+			removed++
+		}
+	}
+	return removed
 }
 
 func (c *responseCache) clear() int {
@@ -70,6 +228,7 @@ func (c *responseCache) clear() int {
 	defer c.mu.Unlock()
 	n := len(c.entries)
 	clear(c.entries)
+	c.order.Init()
 	return n
 }
 
@@ -77,23 +236,50 @@ func (app *application) cacheStats(w http.ResponseWriter, r *http.Request) {
 	app.cache.mu.RLock()
 	size := len(app.cache.entries)
 	app.cache.mu.RUnlock()
-	stats := map[string]any{"size": size, "hits": app.cache.hits.Load(), "misses": app.cache.misses.Load()}
+	stats := map[string]any{
+		"size": size, "hits": app.cache.hits.Load(), "misses": app.cache.misses.Load(),
+		"stale": app.cache.staleHits.Load(), "refreshErrors": app.cache.refreshErrors.Load(),
+	}
 	writeJSON(w, 200, stats)
 }
 
-func (app *application) cachedHTML(w http.ResponseWriter, r *http.Request, ttl time.Duration, render func() ([]byte, error)) {
-	entry, hit, err := app.cache.get(r.URL.Path, ttl, render)
-	if err != nil {
-		internalError(w, r, err)
+func (app *application) cachedHTML(w http.ResponseWriter, r *http.Request, policy cachePolicy, render cacheRender) {
+	key := r.URL.EscapedPath()
+	if len(key) > maxCacheKeyBytes {
+		w.Header().Set("Cache-Control", "no-store")
+		ctx, cancel := context.WithTimeout(r.Context(), pageRenderTimeout)
+		defer cancel()
+		body, err := render(ctx)
+		if err != nil {
+			writePageError(w, r, err)
+			return
+		}
+		writeHTML(w, http.StatusOK, body, nil)
 		return
 	}
-	status := "MISS"
-	if hit {
-		status = "HIT"
+	entry, status, err := app.cache.get(r.Context(), app.ctx, key, policy, render)
+	if err != nil {
+		writePageError(w, r, err)
+		return
 	}
 	w.Header().Set("X-Cache", status)
-	w.Header().Set("Cache-Control", "public, max-age="+strconv.Itoa(max(0, int(time.Until(entry.expires).Seconds()))))
+	if policy.revalidate {
+		w.Header().Set("Cache-Control", "no-cache")
+	} else {
+		w.Header().Set("Cache-Control", "public, max-age="+strconv.Itoa(max(0, int(time.Until(entry.expires).Seconds()))))
+	}
 	entry.content.serve(w, r)
+}
+
+func writePageError(w http.ResponseWriter, r *http.Request, err error) {
+	w.Header().Set("Cache-Control", "no-store")
+	if errors.Is(err, errPageNotFound) {
+		writeError(w, r, http.StatusNotFound, "ไม่พบหน้า")
+		return
+	}
+	if r.Context().Err() == nil {
+		internalError(w, r, err)
+	}
 }
 
 func hashETag(body []byte) string {

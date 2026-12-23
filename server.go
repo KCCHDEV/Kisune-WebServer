@@ -92,7 +92,7 @@ type application struct {
 	inflight  atomic.Int64
 	clicks    atomic.Uint64
 	streams   atomic.Int64
-	cache     responseCache
+	cache     *responseCache
 	chat      chatRoom
 	benchSlot chan struct{}
 }
@@ -101,7 +101,7 @@ func newApplication(ctx context.Context, db *sql.DB, cfg configuration) *applica
 	ctx, cancel := context.WithCancel(ctx)
 	return &application{
 		db: db, config: cfg, ctx: ctx, cancel: cancel, started: time.Now(),
-		cache:     responseCache{entries: make(map[string]*cacheSlot)},
+		cache:     newResponseCache(),
 		chat:      chatRoom{clients: make(map[*chatClient]struct{})},
 		benchSlot: make(chan struct{}, 1),
 	}
@@ -110,6 +110,7 @@ func newApplication(ctx context.Context, db *sql.DB, cfg configuration) *applica
 func (app *application) close() {
 	app.cancel()
 	app.chat.close()
+	app.cache.close()
 }
 
 func (app *application) handler() (http.Handler, error) {
