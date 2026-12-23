@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{if .Title}}{{.Title}} · {{.Project}}{{else}}{{.Project}}{{if .Examples}} — ว่องไว แสนกล ครบในตัวเดียว{{end}}{{end}}</title>
+  <title>{{template "document-title" .}}</title>
   <meta name="description" content="{{.Description}}">
   <link rel="stylesheet" href="{{asset "style.css"}}">
   <script src="{{asset "theme.js"}}"></script>
@@ -30,6 +30,17 @@
     </div>
   </nav>
   <main{{if not .Wide}} class="container page"{{end}}>
+{{end}}
+
+{{define "document-title"}}{{if .Title}}{{.Title}} · {{.Project}}{{else}}{{.Project}}{{if .Examples}} — ว่องไว แสนกล ครบในตัวเดียว{{end}}{{end}}{{end}}
+
+{{define "stream-loading"}}
+<div data-kitsune-stream-loading>{{.}}</div>
+{{end}}
+
+{{define "stream-result"}}
+<div data-kitsune-stream-result data-title="{{template "document-title" .}}" data-description="{{.Description}}">{{if eq .View "error"}}{{template "error" .Data}}{{else}}{{.Data}}{{end}}</div>
+<script src="{{asset "stream.js"}}" defer></script>
 {{end}}
 
 {{define "footer"}}
@@ -89,6 +100,7 @@
   <section class="card"><h2><a href="/examples/htmx">HTML fragments</a></h2><p>ค้นหาและโหลดสินค้าเพิ่มโดยอัปเดตเฉพาะส่วนของหน้า</p></section>
   <section class="card"><h2><a href="/examples/validation">Validation</a></h2><p>ตรวจข้อมูลฟอร์มจากเซิร์ฟเวอร์</p></section>
   <section class="card"><h2><a href="/examples/routing">Routing</a></h2><p>อ่าน path parameters และ wildcard routes</p></section>
+  <section class="card"><h2><a href="/examples/stream" hx-boost="false">Streaming SSR</a></h2><p>เห็นโครงหน้าเว็บระหว่างรอข้อมูลสินค้า</p></section>
   <section class="card"><h2><a href="/examples/sse">Server-Sent Events</a></h2><p>รับข้อมูลจากเซิร์ฟเวอร์อย่างต่อเนื่อง</p></section>
   <section class="card"><h2><a href="/examples/websocket">WebSocket</a></h2><p>ส่งข้อความในห้องแชตผ่าน WebSocket</p></section>
   <section class="card"><h2><a href="/examples/upload">อัปโหลดไฟล์</a></h2><p>อ่าน multipart form และแสดงข้อมูลไฟล์</p></section>

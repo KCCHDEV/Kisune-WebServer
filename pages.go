@@ -45,13 +45,7 @@ func pageBytes(p page) ([]byte, error) {
 }
 
 func renderPageBytes(viewTemplates *template.Template, p page) ([]byte, error) {
-	if !p.Export {
-		p.LiveReload = liveReloadRevision
-	}
-	p.Project, p.Examples = projectName, exampleFeatures
-	if p.Description == "" {
-		p.Description = p.Project + " เว็บแอปพลิเคชัน Go"
-	}
+	p = preparePage(p)
 	var body bytes.Buffer
 	if err := viewTemplates.ExecuteTemplate(&body, "header", p); err != nil {
 		return nil, err
@@ -63,6 +57,17 @@ func renderPageBytes(viewTemplates *template.Template, p page) ([]byte, error) {
 		return nil, err
 	}
 	return body.Bytes(), nil
+}
+
+func preparePage(p page) page {
+	if !p.Export {
+		p.LiveReload = liveReloadRevision
+	}
+	p.Project, p.Examples = projectName, exampleFeatures
+	if p.Description == "" {
+		p.Description = p.Project + " เว็บแอปพลิเคชัน Go"
+	}
+	return p
 }
 
 func renderPage(w http.ResponseWriter, status int, p page) {
@@ -140,10 +145,24 @@ func (app *application) pageModules() map[string]pageModule {
 		"todos": {load: app.loadTodos, actions: map[string]http.HandlerFunc{
 			"add": app.createTodo, "remove": app.removeTodo,
 		}},
-		"product": {load: app.loadProduct},
+		"product":    {load: app.loadProduct},
+		"streamDemo": {load: app.loadStreamDemo},
 	}
 	maps.Copy(modules, app.projectModules())
 	return modules
+}
+
+func (app *application) loadStreamDemo(ctx context.Context, _ pageRequest) (any, error) {
+	timer := time.NewTimer(350 * time.Millisecond)
+	defer timer.Stop()
+	select {
+	case <-timer.C:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	var count int
+	err := app.db.reader.QueryRowContext(ctx, "SELECT count(*) FROM products").Scan(&count)
+	return count, err
 }
 
 func (app *application) loadProduct(ctx context.Context, request pageRequest) (any, error) {

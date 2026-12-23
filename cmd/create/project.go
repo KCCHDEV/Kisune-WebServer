@@ -27,12 +27,12 @@ type project struct {
 var sourceFiles = []string{
 	".gitignore", "LICENSE", "go.sum", "api.go", "benchmark.go", "cache.go",
 	"demos.go", "file_routes.go", "images.go", "main.go", "openapi.go", "pages.go", "server.go",
-	"prerender.go", "export.go", "static.go", "store.go", "cmd/dev/main.go", "internal/output/tree.go",
+	"prerender.go", "export.go", "static.go", "store.go", "streaming.go", "cmd/dev/main.go", "internal/output/tree.go",
 }
 
 var exampleTests = []string{
 	"export_test.go", "file_routes_test.go", "images_test.go", "performance_test.go", "revalidation_test.go",
-	"server_test.go", "store_benchmark_test.go", "store_test.go",
+	"server_test.go", "store_benchmark_test.go", "store_test.go", "streaming_test.go",
 }
 
 func projectFiles(source fs.FS, p project) (map[string][]byte, error) {
