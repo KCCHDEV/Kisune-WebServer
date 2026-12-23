@@ -5,6 +5,7 @@ import (
 	"html/template"
 	"log"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -15,11 +16,20 @@ type page struct {
 	Title, Description, View string
 	Data                     any
 	Wide                     bool
+	LiveReload               string
 }
 
-var views = template.Must(template.ParseFS(assets, "templates/*.html"))
+var views = template.Must(template.New("").Funcs(template.FuncMap{"asset": assetURL}).ParseFS(assets, "templates/*.html"))
+
+var liveReloadRevision = func() string {
+	if os.Getenv("NODE_ENV") == "production" {
+		return ""
+	}
+	return os.Getenv("KITSUNE_DEV_RELOAD")
+}()
 
 func pageBytes(p page) ([]byte, error) {
+	p.LiveReload = liveReloadRevision
 	if p.Description == "" {
 		p.Description = "Kitsune เว็บเซิร์ฟเวอร์และตัวอย่างการพัฒนาเว็บด้วย Go"
 	}
@@ -69,8 +79,6 @@ func (app *application) pageRoutes(mux *http.ServeMux) {
 	app.cachedPage(mux, "/about", 5*time.Minute, page{Title: "เกี่ยวกับ", View: "about"})
 	app.cachedPage(mux, "/examples", 5*time.Minute, page{Title: "ตัวอย่าง", View: "examples"})
 	app.cachedPage(mux, "/docs", 5*time.Minute, page{Title: "เอกสาร", Description: "เอกสาร Kitsune", View: "docs"})
-	app.cachedPage(mux, "/docs/guides", 5*time.Minute, page{Title: "คู่มือ", View: "guides"})
-	mux.HandleFunc("GET /docs/{slug}", app.docTopic)
 	mux.HandleFunc("GET /docs/todos", app.listTodos)
 	mux.HandleFunc("POST /docs/todos/_/add", app.createTodo)
 	mux.HandleFunc("POST /docs/todos/_/remove", app.removeTodo)
@@ -82,20 +90,6 @@ func (app *application) pageRoutes(mux *http.ServeMux) {
 		renderPage(w, 200, page{Title: "Kitsune API", View: "openapi"})
 	})
 	mux.HandleFunc("GET /openapi/json", openAPI)
-}
-
-func (app *application) docTopic(w http.ResponseWriter, r *http.Request) {
-	topics := map[string]page{
-		"layouts": {Title: "Layouts", View: "topic", Data: "html/template ใช้ layout กลางสำหรับส่วนหัว เมนู และท้ายหน้า"},
-		"loaders": {Title: "Loaders", View: "topic", Data: "HTTP handler โหลดข้อมูลก่อนส่งให้ template"},
-		"routing": {Title: "Routing", View: "topic", Data: "ลงทะเบียนเส้นทางและ HTTP method ด้วย http.ServeMux"},
-	}
-	p, ok := topics[r.PathValue("slug")]
-	if !ok {
-		writeError(w, r, 404, "ไม่พบเอกสาร")
-		return
-	}
-	renderPage(w, 200, p)
 }
 
 func isPartial(r *http.Request) bool {

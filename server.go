@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"log"
 	"net"
 	"net/http"
@@ -102,7 +101,7 @@ func newApplication(ctx context.Context, db *sql.DB, cfg configuration) *applica
 	ctx, cancel := context.WithCancel(ctx)
 	return &application{
 		db: db, config: cfg, ctx: ctx, cancel: cancel, started: time.Now(),
-		cache:     responseCache{entries: make(map[string]cachedResponse)},
+		cache:     responseCache{entries: make(map[string]*cacheSlot)},
 		chat:      chatRoom{clients: make(map[*chatClient]struct{})},
 		benchSlot: make(chan struct{}, 1),
 	}
@@ -113,12 +112,15 @@ func (app *application) close() {
 	app.chat.close()
 }
 
-func (app *application) handler() http.Handler {
+func (app *application) handler() (http.Handler, error) {
 	mux := http.NewServeMux()
 	app.apiRoutes(mux)
 	app.pageRoutes(mux)
 	app.demoRoutes(mux)
 	app.benchRoutes(mux)
+	if err := app.fileRoutes(mux); err != nil {
+		return nil, err
+	}
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"status": "ok", "uptime": app.uptime(), "pid": os.Getpid()})
 	})
@@ -166,7 +168,7 @@ func (app *application) handler() http.Handler {
 			return
 		}
 		protected.ServeHTTP(w, r)
-	})
+	}), nil
 }
 
 func routeMissing(mux *http.ServeMux, r *http.Request) bool {
@@ -275,25 +277,6 @@ func (app *application) applyCORS(w http.ResponseWriter, r *http.Request) bool {
 		break
 	}
 	return false
-}
-
-func staticFile(w http.ResponseWriter, r *http.Request) {
-	name := r.PathValue("asset")
-	if !fs.ValidPath(name) || name == "." || strings.ContainsAny(name, "\\:") {
-		http.NotFound(w, r)
-		return
-	}
-	data, err := assets.ReadFile("public/" + name)
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	maxAge := "public, max-age=300"
-	if r.URL.Query().Get("v") != "" || strings.HasPrefix(name, "fonts/") {
-		maxAge = "public, max-age=31536000, immutable"
-	}
-	w.Header().Set("Cache-Control", maxAge)
-	serveBytes(w, r, name, data, true, hashETag(data))
 }
 
 func writeJSON(w http.ResponseWriter, status int, value any) {

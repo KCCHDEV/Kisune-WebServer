@@ -15,7 +15,7 @@ import (
 	"github.com/gorilla/websocket"
 )
 
-func testApplication(t *testing.T) (*application, http.Handler) {
+func testApplication(t testing.TB) (*application, http.Handler) {
 	t.Helper()
 	db, err := openDatabase(filepath.Join(t.TempDir(), "test.sqlite"))
 	if err != nil {
@@ -30,7 +30,11 @@ func testApplication(t *testing.T) (*application, http.Handler) {
 			t.Error(err)
 		}
 	})
-	return app, app.handler()
+	handler, err := app.handler()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return app, handler
 }
 
 func request(t *testing.T, handler http.Handler, method, path, body string, headers map[string]string, status int) *httptest.ResponseRecorder {

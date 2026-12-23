@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -34,10 +36,14 @@ func run() error {
 	defer stop()
 	app := newApplication(ctx, db, config)
 	defer app.close()
+	handler, err := app.handler()
+	if err != nil {
+		return err
+	}
 
 	server := &http.Server{
 		Addr:              net.JoinHostPort(config.host, config.port),
-		Handler:           app.handler(),
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		IdleTimeout:       60 * time.Second,
@@ -47,6 +53,13 @@ func run() error {
 		return err
 	}
 	log.Printf("Kitsune listening on %s", listener.Addr())
+	if liveReloadRevision != "" {
+		fmt.Println(listener.Addr())
+		go func() {
+			_, _ = io.Copy(io.Discard, os.Stdin)
+			stop()
+		}()
+	}
 	done := make(chan error, 1)
 	go func() { done <- server.Serve(listener) }()
 	select {

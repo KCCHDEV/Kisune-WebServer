@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{if .Title}}{{.Title}} · Kitsune{{else}}Kitsune — ว่องไว แสนกล ครบในตัวเดียว{{end}}</title>
   <meta name="description" content="{{.Description}}">
-  <link rel="stylesheet" href="/public/style.css">
-  <script src="/public/theme.js"></script>
-  <script src="/public/kit.js" defer></script>
+  <link rel="stylesheet" href="{{asset "style.css"}}">
+  <script src="{{asset "theme.js"}}"></script>
+  <script src="{{asset "kit.js"}}" defer></script>
+  {{if .LiveReload}}<script src="/_kitsune/live-reload.js" data-revision="{{.LiveReload}}" defer></script>{{end}}
 </head>
 <body hx-boost="true" hx-ext="preload">
   <nav class="nav" aria-label="เมนูหลัก">
@@ -102,16 +103,7 @@
 </ul>
 {{end}}
 
-{{define "guides"}}
-<h1>คู่มือการใช้งาน</h1>
-<ol>
-  <li>รัน <code>go run .</code> จากไดเรกทอรีโปรเจกต์</li>
-  <li>เปิด <a href="/">หน้าแรก</a> หรือทดสอบ <a href="/api/hello" hx-boost="false">JSON API</a></li>
-  <li>รัน <code>go test ./...</code> เพื่อตรวจการทำงาน</li>
-</ol>
-{{end}}
-
-{{define "topic"}}<p>{{.}}</p>{{end}}
+{{define "file-page"}}{{.}}{{end}}
 {{define "error"}}<h1>{{.}}</h1><p><a href="/">กลับหน้าแรก</a></p>{{end}}
 {{define "notice"}}<div class="alert" role="status">{{.}}</div>{{end}}
 {{define "issues"}}

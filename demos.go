@@ -33,12 +33,6 @@ func (app *application) demoRoutes(mux *http.ServeMux) {
 	for _, p := range demos {
 		app.cachedPage(mux, "/examples/"+p.View, 5*time.Minute, p)
 	}
-	mux.HandleFunc("GET /examples/routing/{id}", func(w http.ResponseWriter, r *http.Request) {
-		renderPage(w, 200, page{Title: "Path parameter", View: "topic", Data: r.PathValue("id")})
-	})
-	mux.HandleFunc("GET /examples/routing/files/{path...}", func(w http.ResponseWriter, r *http.Request) {
-		renderPage(w, 200, page{Title: "Wildcard route", View: "topic", Data: r.PathValue("path")})
-	})
 	mux.HandleFunc("POST /examples/htmx", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		fmt.Fprint(w, app.clicks.Add(1))

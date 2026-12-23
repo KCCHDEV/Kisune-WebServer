@@ -11,38 +11,58 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/andybalholm/brotli"
 )
 
 type cachedResponse struct {
-	body    []byte
-	etag    string
+	content *httpContent
 	expires time.Time
 }
 
+type cacheSlot struct {
+	mu    sync.Mutex
+	entry cachedResponse
+}
+
 type responseCache struct {
-	mu           sync.Mutex
-	entries      map[string]cachedResponse
-	hits, misses uint64
+	mu           sync.RWMutex
+	entries      map[string]*cacheSlot
+	hits, misses atomic.Uint64
+}
+
+func (c *responseCache) slot(key string) *cacheSlot {
+	c.mu.RLock()
+	slot := c.entries[key]
+	c.mu.RUnlock()
+	if slot != nil {
+		return slot
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.entries[key] == nil {
+		c.entries[key] = &cacheSlot{}
+	}
+	return c.entries[key]
 }
 
 func (c *responseCache) get(key string, ttl time.Duration, render func() ([]byte, error)) (cachedResponse, bool, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if entry, ok := c.entries[key]; ok && time.Now().Before(entry.expires) {
-		c.hits++
-		return entry, true, nil
+	slot := c.slot(key)
+	slot.mu.Lock()
+	defer slot.mu.Unlock()
+	if time.Now().Before(slot.entry.expires) {
+		c.hits.Add(1)
+		return slot.entry, true, nil
 	}
-	c.misses++
+	c.misses.Add(1)
 	body, err := render()
 	if err != nil {
 		return cachedResponse{}, false, err
 	}
-	entry := cachedResponse{body: body, etag: hashETag(body), expires: time.Now().Add(ttl)}
-	c.entries[key] = entry
-	return entry, false, nil
+	slot.entry = cachedResponse{content: newHTTPContent("page.html", body), expires: time.Now().Add(ttl)}
+	return slot.entry, false, nil
 }
 
 func (c *responseCache) clear() int {
@@ -54,9 +74,10 @@ func (c *responseCache) clear() int {
 }
 
 func (app *application) cacheStats(w http.ResponseWriter, r *http.Request) {
-	app.cache.mu.Lock()
-	stats := map[string]any{"size": len(app.cache.entries), "hits": app.cache.hits, "misses": app.cache.misses}
-	app.cache.mu.Unlock()
+	app.cache.mu.RLock()
+	size := len(app.cache.entries)
+	app.cache.mu.RUnlock()
+	stats := map[string]any{"size": size, "hits": app.cache.hits.Load(), "misses": app.cache.misses.Load()}
 	writeJSON(w, 200, stats)
 }
 
@@ -71,73 +92,121 @@ func (app *application) cachedHTML(w http.ResponseWriter, r *http.Request, ttl t
 		status = "HIT"
 	}
 	w.Header().Set("X-Cache", status)
-	w.Header().Set("Cache-Control", fmt.Sprintf("public, max-age=%d", max(0, int(time.Until(entry.expires).Seconds()+0.5))))
-	serveBytes(w, r, "page.html", entry.body, true, entry.etag)
+	w.Header().Set("Cache-Control", "public, max-age="+strconv.Itoa(max(0, int(time.Until(entry.expires).Seconds()))))
+	entry.content.serve(w, r)
 }
 
 func hashETag(body []byte) string {
 	return fmt.Sprintf(`"%x"`, sha256.Sum256(body))
 }
 
-func serveBytes(w http.ResponseWriter, r *http.Request, name string, data []byte, compress bool, etag string) {
+type representation struct {
+	body     []byte
+	etag     string
+	encoding string
+}
+
+type httpContent struct {
+	name, contentType string
+	identity          representation
+	br, gzip          func() representation
+}
+
+func newHTTPContent(name string, data []byte) *httpContent {
 	contentType := mime.TypeByExtension(path.Ext(name))
 	if contentType == "" {
 		contentType = http.DetectContentType(data)
 	}
-	w.Header().Set("Content-Type", contentType)
-	if compress && len(data) >= 1024 && (strings.HasPrefix(contentType, "text/") || strings.Contains(contentType, "javascript")) {
+	content := &httpContent{
+		name: name, contentType: contentType,
+		identity: representation{body: data, etag: hashETag(data)},
+	}
+	if len(data) >= 1024 && (strings.HasPrefix(contentType, "text/") || strings.Contains(contentType, "javascript") ||
+		contentType == "image/svg+xml" || strings.Contains(contentType, "application/json")) {
+		content.br = sync.OnceValue(func() representation { return compressRepresentation(content.identity, "br") })
+		content.gzip = sync.OnceValue(func() representation { return compressRepresentation(content.identity, "gzip") })
+	}
+	return content
+}
+
+func compressRepresentation(original representation, encoding string) representation {
+	var buffer bytes.Buffer
+	var writer interface {
+		Write([]byte) (int, error)
+		Close() error
+	}
+	if encoding == "br" {
+		writer = brotli.NewWriterLevel(&buffer, 3)
+	} else {
+		writer = gzip.NewWriter(&buffer)
+	}
+	_, err := writer.Write(original.body)
+	if closeErr := writer.Close(); err != nil || closeErr != nil || buffer.Len() >= len(original.body) {
+		return original
+	}
+	data := buffer.Bytes()
+	return representation{body: data, etag: hashETag(data), encoding: encoding}
+}
+
+func (content *httpContent) serve(w http.ResponseWriter, r *http.Request) {
+	value := content.identity
+	w.Header().Set("Content-Type", content.contentType)
+	if content.br != nil {
 		w.Header().Add("Vary", "Accept-Encoding")
 		if r.Header.Get("Range") == "" {
-			encoding := acceptedEncoding(r.Header.Get("Accept-Encoding"))
-			var encoded bytes.Buffer
-			var writer interface {
-				Write([]byte) (int, error)
-				Close() error
-			}
-			switch encoding {
+			switch acceptedEncoding(r.Header.Get("Accept-Encoding")) {
 			case "br":
-				writer = brotli.NewWriterLevel(&encoded, 3)
+				value = content.br()
 			case "gzip":
-				writer = gzip.NewWriter(&encoded)
-			}
-			if writer != nil {
-				_, err := writer.Write(data)
-				if closeErr := writer.Close(); err == nil && closeErr == nil {
-					w.Header().Set("Content-Encoding", encoding)
-					data = encoded.Bytes()
-					etag = hashETag(data)
-				}
+				value = content.gzip()
 			}
 		}
 	}
-	w.Header().Set("ETag", etag)
-	http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(data))
+	if value.encoding != "" {
+		w.Header().Set("Content-Encoding", value.encoding)
+		w.Header().Set("Content-Length", strconv.Itoa(len(value.body)))
+	}
+	w.Header().Set("ETag", value.etag)
+	http.ServeContent(w, r, content.name, time.Time{}, bytes.NewReader(value.body))
 }
 
 func acceptedEncoding(header string) string {
-	qualities := make(map[string]float64)
-	for _, item := range strings.Split(header, ",") {
+	var br, gzip, wildcard float64
+	br, gzip = -1, -1
+	for header != "" {
+		item, rest, _ := strings.Cut(header, ",")
+		header = rest
 		name, param, _ := strings.Cut(item, ";")
 		quality := 1.0
 		if param = strings.TrimSpace(param); param != "" {
 			value, ok := strings.CutPrefix(param, "q=")
 			var err error
 			quality, err = strconv.ParseFloat(value, 64)
-			if !ok || err != nil || quality < 0 || quality > 1 {
+			if !ok || err != nil || !(quality >= 0 && quality <= 1) {
 				continue
 			}
 		}
-		qualities[strings.ToLower(strings.TrimSpace(name))] = quality
-	}
-	best, bestQuality := "", 0.0
-	for _, encoding := range []string{"br", "gzip"} {
-		quality, ok := qualities[encoding]
-		if !ok {
-			quality = qualities["*"]
-		}
-		if quality > bestQuality {
-			best, bestQuality = encoding, quality
+		name = strings.TrimSpace(name)
+		switch {
+		case strings.EqualFold(name, "br"):
+			br = quality
+		case strings.EqualFold(name, "gzip"):
+			gzip = quality
+		case name == "*":
+			wildcard = quality
 		}
 	}
-	return best
+	if br < 0 {
+		br = wildcard
+	}
+	if gzip < 0 {
+		gzip = wildcard
+	}
+	if gzip > br {
+		return "gzip"
+	}
+	if br > 0 {
+		return "br"
+	}
+	return ""
 }
