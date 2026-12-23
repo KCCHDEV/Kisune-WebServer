@@ -65,6 +65,7 @@ type routeConfig struct {
 	Prerender    bool                `json:"prerender"`
 	StaticParams []map[string]string `json:"staticParams"`
 	Stream       bool                `json:"stream"`
+	Middleware   []string            `json:"middleware"`
 }
 
 type routeCacheConfig struct {
@@ -80,6 +81,35 @@ var cacheTag = regexp.MustCompile(`^[a-zA-Z0-9_:-]{1,64}$`)
 
 func discoverFileRoutes(source fs.FS) ([]routeTemplate, error) {
 	return discoverRoutes(source, templateFunctions)
+}
+
+func pageSources() ([]fs.FS, error) {
+	var trees []fs.FS
+	for _, dir := range []string{"src/pages", "templates/routes"} {
+		if _, err := fs.Stat(assets, dir); errors.Is(err, fs.ErrNotExist) {
+			continue
+		} else if err != nil {
+			return nil, err
+		}
+		tree, err := fs.Sub(assets, dir)
+		if err != nil {
+			return nil, err
+		}
+		trees = append(trees, tree)
+	}
+	return trees, nil
+}
+
+func discoverRouteTrees(trees []fs.FS, funcs template.FuncMap) ([]routeTemplate, error) {
+	var all []routeTemplate
+	for _, tree := range trees {
+		routes, err := discoverRoutes(tree, funcs)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, routes...)
+	}
+	return all, nil
 }
 
 func discoverRoutes(source fs.FS, funcs template.FuncMap) ([]routeTemplate, error) {
@@ -112,22 +142,25 @@ func discoverRoutes(source fs.FS, funcs template.FuncMap) ([]routeTemplate, erro
 				*file.list = append(slices.Clone(*file.list), routeBoundary{page: tmpl, layouts: layouts})
 			}
 		}
-		tmpl, err := readRouteTemplate(source, path.Join(dir, "page.html"), funcs)
-		if err != nil {
-			return err
-		}
-		if tmpl != nil {
-			config, err := readRouteConfig(source, path.Join(dir, "route.json"))
+		addPage := func(name, configName, pattern string, parameters []string) error {
+			tmpl, err := readRouteTemplate(source, path.Join(dir, name), funcs)
+			if err != nil || tmpl == nil {
+				return err
+			}
+			config, err := readRouteConfig(source, path.Join(dir, configName))
 			if err != nil {
 				return err
 			}
-			pattern := uri
 			if pattern == "" {
 				pattern = "/{$}"
 			}
 			routes = append(routes, routeTemplate{
-				pattern: pattern, params: params, page: tmpl, layouts: layouts, config: config, boundaries: boundaries, loading: loading,
+				pattern: pattern, params: parameters, page: tmpl, layouts: layouts, config: config, boundaries: boundaries, loading: loading,
 			})
+			return nil
+		}
+		if err := addPage("page.html", "route.json", uri, params); err != nil {
+			return err
 		}
 		entries, err := fs.ReadDir(source, dir)
 		if err != nil {
@@ -135,8 +168,25 @@ func discoverRoutes(source fs.FS, funcs template.FuncMap) ([]routeTemplate, erro
 		}
 		for _, entry := range entries {
 			name := entry.Name()
-			if !entry.IsDir() || strings.HasPrefix(name, "_") || strings.HasPrefix(name, ".") {
+			if strings.HasPrefix(name, "_") || strings.HasPrefix(name, ".") {
 				continue
+			}
+			isDirectory := entry.IsDir()
+			if !isDirectory {
+				stem, ok := strings.CutSuffix(name, ".html")
+				if !ok || (strings.Contains(stem, ".") && !strings.HasPrefix(stem, "[...")) {
+					continue
+				}
+				switch stem {
+				case "page", "layout", "loading", "error", "not-found":
+					continue
+				case "index":
+					if err := addPage(name, "route.json", uri, params); err != nil {
+						return err
+					}
+					continue
+				}
+				name = stem
 			}
 			segment, param, err := routeSegment(name)
 			if err != nil {
@@ -148,6 +198,15 @@ func discoverRoutes(source fs.FS, funcs template.FuncMap) ([]routeTemplate, erro
 			childParams := params
 			if param != "" {
 				childParams = append(slices.Clone(params), param)
+			}
+			if !isDirectory {
+				if segment == "" {
+					return fmt.Errorf("%s: route groups must be directories", path.Join(dir, entry.Name()))
+				}
+				if err := addPage(entry.Name(), name+".route.json", uri+segment, childParams); err != nil {
+					return err
+				}
+				continue
 			}
 			if err := visit(path.Join(dir, name), uri+segment, childParams, layouts, boundaries, loading); err != nil {
 				return err
@@ -210,6 +269,9 @@ func readRouteConfig(source fs.FS, name string) (routeConfig, error) {
 	if config.Stream && (config.Module == "" || config.Cache != nil || config.Prerender) {
 		return config, fmt.Errorf("%s: stream requires a module and cannot use cache or prerender", name)
 	}
+	if len(config.Middleware) > 0 && (config.Prerender || (config.Cache != nil && config.Cache.Revalidate > 0)) {
+		return config, fmt.Errorf("%s: middleware routes must render per request", name)
+	}
 	c := config.Cache
 	if c == nil {
 		return config, nil
@@ -230,6 +292,9 @@ func readRouteConfig(source fs.FS, name string) (routeConfig, error) {
 }
 
 func (route routeTemplate) policy() cachePolicy {
+	if len(route.config.Middleware) > 0 {
+		return cachePolicy{}
+	}
 	if c := route.config.Cache; c != nil {
 		return cachePolicy{fresh: time.Duration(c.Revalidate) * time.Second, stale: time.Duration(c.Stale) * time.Second, tags: c.Tags, revalidate: true}
 	}
@@ -362,17 +427,24 @@ func (route routeTemplate) errorPage(r *http.Request, data routeData, cause erro
 }
 
 func (app *application) fileRoutes(mux *http.ServeMux) error {
-	source, err := fs.Sub(assets, "templates/routes")
+	trees, err := pageSources()
 	if err != nil {
 		return err
 	}
-	routes, err := discoverFileRoutes(source)
+	routes, err := discoverRouteTrees(trees, templateFunctions)
 	if err != nil {
 		return err
 	}
-	modules := app.pageModules()
+	return app.registerFileRoutes(mux, routes, app.pageModules(), app.projectMiddleware())
+}
+
+func (app *application) registerFileRoutes(mux *http.ServeMux, routes []routeTemplate, modules map[string]pageModule, middleware map[string]routeMiddleware) error {
 	count := 0
 	for _, route := range routes {
+		chain, err := resolveRouteMiddleware(route.config.Middleware, middleware)
+		if err != nil {
+			return fmt.Errorf("%s: %w", route.page.Name(), err)
+		}
 		module, ok := modules[route.config.Module]
 		if !ok && route.config.Module != "" {
 			return fmt.Errorf("%s: unknown page module %q", route.page.Name(), route.config.Module)
@@ -424,19 +496,50 @@ func (app *application) fileRoutes(mux *http.ServeMux) error {
 			}
 			writeHTML(w, http.StatusOK, body, nil)
 		})
-		if err := registerFileRoute(mux, "GET "+route.pattern, handler); err != nil {
+		if err := registerFileHandler(mux, "GET "+route.pattern, handler, chain); err != nil {
 			return fmt.Errorf("%s: %w", route.page.Name(), err)
 		}
 		for name, action := range module.actions {
 			if !routeFolder.MatchString(name) || strings.HasSuffix(route.pattern, "...}") {
 				return fmt.Errorf("%s: cannot register action %q for %s", route.page.Name(), name, route.pattern)
 			}
-			if err := registerFileRoute(mux, "POST "+actionPath(strings.TrimSuffix(route.pattern, "{$}"), name), action); err != nil {
+			if err := registerFileHandler(mux, "POST "+actionPath(strings.TrimSuffix(route.pattern, "{$}"), name), action, chain); err != nil {
 				return fmt.Errorf("%s: %w", route.page.Name(), err)
 			}
 		}
 	}
 	return nil
+}
+
+func registerFileHandler(mux *http.ServeMux, pattern string, handler http.Handler, chain []routeMiddleware) error {
+	for i := len(chain) - 1; i >= 0; i-- {
+		handler = chain[i](handler)
+		if handler == nil {
+			return fmt.Errorf("middleware returned no handler for %s", pattern)
+		}
+	}
+	if len(chain) > 0 {
+		next := handler
+		handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Cache-Control", "no-store")
+			next.ServeHTTP(w, r)
+		})
+	}
+	return registerFileRoute(mux, pattern, handler)
+}
+
+type routeMiddleware func(http.Handler) http.Handler
+
+func resolveRouteMiddleware(names []string, registered map[string]routeMiddleware) ([]routeMiddleware, error) {
+	var chain []routeMiddleware
+	for _, name := range names {
+		wrap := registered[name]
+		if wrap == nil {
+			return nil, fmt.Errorf("unknown route middleware %q", name)
+		}
+		chain = append(chain, wrap)
+	}
+	return chain, nil
 }
 
 func registerFileRoute(mux *http.ServeMux, pattern string, handler http.Handler) (err error) {

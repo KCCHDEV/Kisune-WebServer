@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"image"
+	"io/fs"
 	"net/http/httptest"
 	"path"
 	"strings"
@@ -49,7 +50,7 @@ func TestStaticExportIncludesResponsiveImages(t *testing.T) {
 		"img/photo.jpg": {Data: asset.content.identity.body},
 		"style.css":     {Data: []byte("body {}")},
 	}
-	files, count, err := buildStaticSite(t.Context(), input, public, catalog)
+	files, count, err := buildStaticSite(t.Context(), []fs.FS{input}, public, catalog)
 	if err != nil {
 		t.Fatal(err)
 	}

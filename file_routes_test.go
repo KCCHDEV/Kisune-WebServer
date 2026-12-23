@@ -10,6 +10,37 @@ import (
 	"testing/fstest"
 )
 
+func TestFlatPagesAndLegacyRouteTrees(t *testing.T) {
+	primary := fstest.MapFS{
+		"index.html":              {Data: []byte("<h1>Home</h1>")},
+		"users/[id].html":         {Data: []byte("<h1>{{.Params.id}}</h1>")},
+		"users/[id].route.json":   {Data: []byte(`{"module":"users"}`)},
+		"docs/[...slug].html":     {Data: []byte("<h1>{{.Params.slug}}</h1>")},
+		"(shop)/cart.html":        {Data: []byte("<h1>Cart</h1>")},
+		"cart/checkout/page.html": {Data: []byte("<h1>Checkout</h1>")},
+		"_shared/hidden.html":     {Data: []byte("private")},
+		"_helper.html":            {Data: []byte("private")},
+	}
+	legacy := fstest.MapFS{"legacy/page.html": {Data: []byte("<h1>Legacy</h1>")}}
+	routes, err := discoverRouteTrees([]fs.FS{primary, legacy}, templateFunctions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]bool{"/{$}": true, "/users/{id}": true, "/docs/{slug...}": true, "/cart": true, "/cart/checkout": true, "/legacy": true}
+	for _, route := range routes {
+		if !want[route.pattern] {
+			t.Errorf("unexpected route %s", route.pattern)
+		}
+		delete(want, route.pattern)
+		if route.pattern == "/users/{id}" && route.config.Module != "users" {
+			t.Fatal("flat page did not load its sidecar route config")
+		}
+	}
+	if len(want) != 0 {
+		t.Fatalf("missing routes: %v", want)
+	}
+}
+
 func TestProductErrorBoundaries(t *testing.T) {
 	app, handler := testApplication(t)
 	missing := request(t, handler, "GET", "/examples/products/9999999", "", nil, 404)

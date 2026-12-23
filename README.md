@@ -33,7 +33,7 @@ go run ./cmd/dev
 ค่าเริ่มต้นคือ `-preset blank` ซึ่งมีหน้าเริ่มต้น, routing, แคช, Go dev server และ SQLite schema พร้อมใช้งาน ใช้ `-preset examples` เพื่อรวมหน้าตัวอย่าง, benchmark และข้อมูลสาธิตด้วย โปรแกรมสร้างโฟลเดอร์ใหม่เท่านั้นและคัดลอกไฟล์โค้ดกับ assets ที่โปรเจกต์ต้องใช้ ไฟล์ฐานข้อมูล, `.env` และประวัติ Git อยู่ในโฟลเดอร์ต้นทาง
 
 ลงทะเบียน loader กับ server actions ของโปรเจกต์ใน `projectModules` ที่ `project.go` แล้วอ้างชื่อโมดูลจาก `route.json`
-หน้าแรกของชุด `blank` เปิด prerender มาให้ หากต้องการผูก loader กับหน้าแรก ให้ใช้ `module` แทน `prerender` ใน `templates/routes/route.json`
+หน้าแรกของชุด `blank` เปิด prerender มาให้ หากต้องการผูก loader กับหน้าแรก ให้ใช้ `module` แทน `prerender` ใน `src/pages/route.json`
 
 ## โหมดพัฒนา
 
@@ -72,15 +72,54 @@ Benchmark นี้วัด HTTP handler ใน process หลังอุ่�
 
 ใช้ `go test -run '^$' -bench BenchmarkImageVariant -benchmem` เพื่อวัดเวลา resize/encode เทียบกับการส่งภาพจากแคช
 
-## เส้นทาง
+## โครงสร้างและ routing ตามชื่อไฟล์
 
-วาง `page.html` ใน `templates/routes` เพื่อสร้างหน้า GET อัตโนมัติ ตัวอย่างเช่น `templates/routes/products/[id]/page.html` จะตรงกับ `/products/42` และอ่านค่า `42` ได้ด้วย `{{.Params.id}}`
+เริ่มจาก `src/pages` เพื่อเพิ่มหรือแก้หน้าเว็บ ส่วน `src/components` เก็บเทมเพลตที่ใช้ร่วมกัน, `src/api` เก็บ JSON API ของโปรเจกต์ และ `public` เก็บ static assets กฎ redirect, rewrite และ headers อยู่ใน `core` ส่วนตัวประกอบเซิร์ฟเวอร์และ SQLite อยู่ใน `server.go` กับ `store.go`
+
+```text
+main.go              จุดเริ่มต้นของเซิร์ฟเวอร์และ static export
+core/                กฎ routing ที่ใช้ร่วมกัน
+src/api/             ติดตั้ง JSON API ด้วย Go (เริ่มจาก hello.go)
+src/pages/           หน้า HTML, layouts, loaders และ config ตามชื่อไฟล์
+src/components/      เทมเพลตที่ใช้ร่วมกัน เช่น header และ footer
+templates/routing.json   กฎ headers, redirects และ rewrites ของโปรเจกต์
+public/              CSS, JavaScript, ฟอนต์ และรูปภาพ
+```
+
+เพิ่ม endpoint Go ได้ใน `src/api` โดยลงทะเบียนกับ `http.ServeMux` ใน `api.Register` ระบบ API เดิมของ Kitsune ยังประกอบอยู่ใน `api.go`
+
+| ไฟล์ในโปรเจกต์ | URL |
+| --- | --- |
+| `src/pages/index.html` | `/` |
+| `src/pages/about.html` | `/about` |
+| `src/pages/users/[id].html` | `/users/{id}` |
+| `src/pages/docs/[...slug].html` | `/docs/{slug...}` |
+| `src/pages/(shop)/cart.html` | `/cart` |
+| `src/pages/products/[id]/page.html` | `/products/{id}` |
+
+ใช้ `index.html` หรือ `page.html` สำหรับ URL ของโฟลเดอร์ ส่วนไฟล์ชื่ออื่นใช้ชื่อไฟล์เป็น URL ตั้งค่า loader, cache หรือ middleware ใน `route.json` ข้าง `index.html` หรือ `page.html` และใช้ไฟล์อย่าง `about.route.json` สำหรับ `about.html` โดยเฉพาะ เส้นทางใน `templates/routes` จากโปรเจกต์ Go รุ่นก่อนยังรองรับอยู่
 
 - `[...path]` จับเส้นทางส่วนที่เหลือ และ `(group)` จัดกลุ่มไฟล์โดยไม่มีชื่อโฟลเดอร์อยู่ใน URL
 - `layout.html` ครอบหน้าภายในโฟลเดอร์และโฟลเดอร์ลูก วาง `{{.Content}}` ตรงตำแหน่งที่ต้องการแสดงเนื้อหา
 - วาง `not-found.html` หรือ `error.html` เพื่อกำหนดหน้าที่แสดงเมื่อ route นั้นหรือหน้าลูกโหลดหรือเรนเดอร์ไม่สำเร็จ Kitsune ใช้เทมเพลตที่อยู่ใกล้หน้าและ layout ที่ครอบเทมเพลตนั้น แสดงผลพร้อมสถานะ HTTP 404 หรือ 500 และเปิดสถานะในเทมเพลตผ่าน `.Status`
 - ใช้ `{{define "title"}}…{{end}}` และ `{{define "description"}}…{{end}}` ตั้ง metadata
 - หน้าไฟล์แบบคงที่ที่ไม่มีโมดูลใช้ response cache หนึ่งนาที ส่วนหน้าแบบพารามิเตอร์และหน้าที่มีโมดูลจะเรนเดอร์ตามคำขอ เว้นแต่จะกำหนดแคชไว้ใน `route.json`
+
+### Headers, redirects, rewrites และ middleware
+
+เพิ่ม `templates/routing.json` เพื่อกำหนดกฎของเซิร์ฟเวอร์ Go
+
+```json
+{
+  "headers": [{"source": "/docs/*", "headers": {"X-Section": "docs"}}],
+  "redirects": [{"source": "/old-docs", "destination": "/docs", "permanent": true}],
+  "rewrites": [{"source": "/guide", "destination": "/docs/guides"}]
+}
+```
+
+- Headers จับพาธต้นทางแบบตรงตัว หรือใช้ `/*` เพื่อรวมพาธนั้นกับพาธลูก
+- Redirect ใช้ 307 หรือ 308 เมื่อกำหนด `permanent` ส่วน rewrite เสิร์ฟจากเส้นทางปลายทางโดยคง URL เดิมในเบราว์เซอร์ ทั้งสองแบบใช้พาธภายในแบบตรงตัวและรักษา query ของคำขอ
+- ลงทะเบียน Go wrappers ใน `projectMiddleware()` ของ `project.go` แล้วอ้างชื่อใน `route.json` เช่น `{"middleware":["requireAccount"]}` ระบบเรียกตามลำดับที่ระบุ ทั้งตอนเปิดหน้าและส่ง server action หน้าแบบนี้เรนเดอร์ทุกคำขอและใช้ `Cache-Control: no-store`
 
 ### โหลดข้อมูลและบันทึกข้อมูลจากหน้า
 

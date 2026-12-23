@@ -8,7 +8,6 @@ import (
 	"io/fs"
 	"path"
 	"slices"
-	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -27,12 +26,12 @@ type project struct {
 var sourceFiles = []string{
 	".gitignore", "LICENSE", "go.sum", "api.go", "benchmark.go", "cache.go",
 	"demos.go", "file_routes.go", "images.go", "main.go", "openapi.go", "pages.go", "server.go",
-	"prerender.go", "export.go", "static.go", "store.go", "streaming.go", "cmd/dev/main.go", "internal/output/tree.go",
+	"prerender.go", "export.go", "core/routing.go", "src/api/hello.go", "static.go", "store.go", "streaming.go", "cmd/dev/main.go", "internal/output/tree.go",
 }
 
 var exampleTests = []string{
 	"export_test.go", "file_routes_test.go", "images_test.go", "performance_test.go", "revalidation_test.go",
-	"server_test.go", "store_benchmark_test.go", "store_test.go", "streaming_test.go",
+	"routing_test.go", "server_test.go", "store_benchmark_test.go", "store_test.go", "streaming_test.go",
 }
 
 func projectFiles(source fs.FS, p project) (map[string][]byte, error) {
@@ -57,8 +56,8 @@ func projectFiles(source fs.FS, p project) (map[string][]byte, error) {
 	if mod.Module == nil {
 		return nil, errors.New("the source go.mod is missing a module path")
 	}
-	sourceImport := strconv.Quote(mod.Module.Mod.Path + "/internal/output")
-	destinationImport := strconv.Quote(p.module + "/internal/output")
+	sourceImport := `"` + mod.Module.Mod.Path + "/"
+	destinationImport := `"` + p.module + "/"
 	if err := mod.AddModuleStmt(p.module); err != nil {
 		return nil, err
 	}
@@ -73,8 +72,8 @@ func projectFiles(source fs.FS, p project) (map[string][]byte, error) {
 	}
 	files := map[string][]byte{
 		"go.mod":     moduleFile,
-		"project.go": fmt.Appendf(nil, "package main\n\nconst projectName = %q\n\nvar exampleFeatures = %t\n\n// projectModules binds application-specific loaders and actions to route.json.\nfunc (app *application) projectModules() map[string]pageModule {\n\treturn nil\n}\n", p.name, examples),
-		"README.md":  fmt.Appendf(nil, "# %s\n\nRun from this directory with Go 1.25 or newer.\n\n```sh\ngo run ./cmd/dev\ngo test ./...\ngo build .\n```\n\nEdit pages in `templates/routes` and assets in `public`. Register your Go loaders and actions in `projectModules` in `project.go`, then reference them from a page's `route.json`.\n\nSee the [Kitsune documentation](https://github.com/KCCHDEV/Kisune-WebServer) for page modules, actions, and caching.\n", p.name),
+		"project.go": fmt.Appendf(nil, "package main\n\nconst projectName = %q\n\nvar exampleFeatures = %t\n\n// projectModules binds application-specific loaders and actions to route.json.\nfunc (app *application) projectModules() map[string]pageModule {\n\treturn nil\n}\n\n// projectMiddleware binds HTTP middleware names used by route.json.\nfunc (app *application) projectMiddleware() map[string]routeMiddleware {\n\treturn nil\n}\n", p.name, examples),
+		"README.md":  fmt.Appendf(nil, "# %s\n\nRun from this directory with Go 1.25 or newer.\n\n```sh\ngo run ./cmd/dev\ngo test ./...\ngo build .\n```\n\nEdit pages in `src/pages` and assets in `public`. Register your Go loaders and actions in `projectModules` in `project.go`, then reference them from a page's route configuration.\n\nSee the [Kitsune documentation](https://github.com/KCCHDEV/Kisune-WebServer) for page modules, actions, and caching.\n", p.name),
 	}
 	sources := sourceFiles
 	if examples {
@@ -90,7 +89,11 @@ func projectFiles(source fs.FS, p project) (map[string][]byte, error) {
 	}
 	binary := path.Base(p.module)
 	files[".gitignore"] = fmt.Appendf(files[".gitignore"], "\n/%s\n/%s.exe\n", binary, binary)
-	for _, dir := range []string{"public", "templates"} {
+	dirs := []string{"public", "templates", "src/components"}
+	if examples {
+		dirs = append(dirs, "src/pages")
+	}
+	for _, dir := range dirs {
 		err := fs.WalkDir(source, dir, func(name string, entry fs.DirEntry, err error) error {
 			if err != nil {
 				return err
@@ -115,9 +118,9 @@ func projectFiles(source fs.FS, p project) (map[string][]byte, error) {
 	}
 	if !examples {
 		for name, resource := range map[string]string{
-			"templates/routes/page.html":  "starter/page.html",
-			"templates/routes/route.json": "starter/route.json",
-			"smoke_test.go":               "starter/smoke.go.txt",
+			"src/pages/index.html": "starter/page.html",
+			"src/pages/route.json": "starter/route.json",
+			"smoke_test.go":        "starter/smoke.go.txt",
 		} {
 			data, err := starter.ReadFile(resource)
 			if err != nil {
@@ -130,7 +133,8 @@ func projectFiles(source fs.FS, p project) (map[string][]byte, error) {
 }
 
 func keepAsset(name string, examples bool) bool {
-	if !examples && (name == "public/bench.js" || name == "templates/benchmark.html" || name == "templates/demos.html") {
+	if !examples && (name == "public/bench.js" || name == "templates/benchmark.html" || name == "templates/demos.html" ||
+		name == "src/components/benchmark.html" || name == "src/components/demos.html") {
 		return false
 	}
 	switch strings.ToLower(path.Ext(name)) {

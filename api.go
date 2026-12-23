@@ -15,6 +15,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/KCCHDEV/Kisune-WebServer/src/api"
 	"modernc.org/sqlite"
 	sqlite3 "modernc.org/sqlite/lib"
 )
@@ -38,13 +39,7 @@ func validEmail(email string) bool {
 }
 
 func (app *application) apiRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/hello", func(w http.ResponseWriter, r *http.Request) {
-		name := "ชาวโลก"
-		if r.URL.Query().Has("name") {
-			name = r.URL.Query().Get("name")
-		}
-		writeJSON(w, 200, map[string]string{"message": "สวัสดี " + name + " ", "time": time.Now().UTC().Format("2006-01-02T15:04:05.000Z")})
-	})
+	api.Register(mux)
 	if exampleFeatures {
 		mux.HandleFunc("GET /api/users", app.listUsers)
 		mux.HandleFunc("POST /api/users", app.createUser)

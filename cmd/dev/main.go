@@ -127,7 +127,8 @@ func sourceSnapshot() (map[string]fileStamp, error) {
 		}
 		name := filepath.ToSlash(path)
 		isGo := strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go")
-		if !isGo && name != "go.mod" && name != "go.sum" && !strings.HasPrefix(name, "public/") && !strings.HasPrefix(name, "templates/") {
+		isView := strings.HasPrefix(name, "src/pages/") || strings.HasPrefix(name, "src/components/") || strings.HasPrefix(name, "templates/")
+		if !isGo && !isView && name != "go.mod" && name != "go.sum" && !strings.HasPrefix(name, "public/") {
 			return nil
 		}
 		info, err := entry.Info()

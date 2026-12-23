@@ -13,13 +13,15 @@ import (
 
 func TestProjectPresets(t *testing.T) {
 	source := fstest.MapFS{
-		"go.mod":                             {Data: []byte("module example.com/kitsune\n\ngo 1.25.0\n")},
-		".env":                               {Data: []byte("private")},
-		"data.sqlite":                        {Data: []byte("private")},
-		"public/.private.json":               {Data: []byte("private")},
-		"public/app.css":                     {Data: []byte("body {}")},
-		"public/bench.js":                    {Data: []byte("example")},
-		"templates/routes/example/page.html": {Data: []byte("<h1>Example</h1>")},
+		"go.mod":                       {Data: []byte("module example.com/kitsune\n\ngo 1.25.0\n")},
+		".env":                         {Data: []byte("private")},
+		"data.sqlite":                  {Data: []byte("private")},
+		"public/.private.json":         {Data: []byte("private")},
+		"public/app.css":               {Data: []byte("body {}")},
+		"public/bench.js":              {Data: []byte("example")},
+		"templates/routing.json":       {Data: []byte("{}")},
+		"src/components/site.html":     {Data: []byte("<h1>Site</h1>")},
+		"src/pages/example/index.html": {Data: []byte("<h1>Example</h1>")},
 	}
 	for _, name := range append(append([]string(nil), sourceFiles...), exampleTests...) {
 		source[name] = &fstest.MapFile{Data: []byte("fixture")}
@@ -41,12 +43,12 @@ func TestProjectPresets(t *testing.T) {
 					t.Errorf("copied %s", name)
 				}
 			}
-			for _, name := range []string{"public/bench.js", "templates/routes/example/page.html", "server_test.go"} {
+			for _, name := range []string{"public/bench.js", "src/pages/example/index.html", "server_test.go"} {
 				if _, ok := files[name]; ok != (preset == "examples") {
 					t.Errorf("unexpected example file %s in %s preset", name, preset)
 				}
 			}
-			if preset == "blank" && (len(files["templates/routes/page.html"]) == 0 || len(files["smoke_test.go"]) == 0) {
+			if preset == "blank" && (len(files["src/pages/index.html"]) == 0 || len(files["smoke_test.go"]) == 0) {
 				t.Fatal("blank starter is missing its home page or smoke test")
 			}
 		})

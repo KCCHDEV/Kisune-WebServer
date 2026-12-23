@@ -17,9 +17,11 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+
+	"github.com/KCCHDEV/Kisune-WebServer/core"
 )
 
-//go:embed public templates
+//go:embed public templates src/pages src/components
 var assets embed.FS
 
 type configuration struct {
@@ -150,11 +152,33 @@ func (app *application) handler() (http.Handler, error) {
 	csrf.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, 403, "Cross-origin request blocked")
 	}))
-	protected := csrf.Handler(mux)
+	rules, err := core.LoadRoutingRules(assets, "templates/routing.json")
+	if err != nil {
+		return nil, err
+	}
+	return app.wrapHTTP(mux, csrf, rules), nil
+}
 
+func (app *application) wrapHTTP(mux *http.ServeMux, csrf *http.CrossOriginProtection, rules core.RoutingRules) http.Handler {
+	hasRules := !rules.Empty()
+	protected := csrf.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if hasRules {
+			r = rules.Apply(w, r)
+			if r == nil {
+				return
+			}
+		}
+		w.(*responseWriter).request = r
+		mux.ServeHTTP(w, r)
+	}))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w = &responseWriter{ResponseWriter: w, started: time.Now(), timing: app.config.serverTiming}
-		app.requests.Add(1)
+		response := &responseWriter{ResponseWriter: w}
+		if app.config.serverTiming {
+			response.started = time.Now()
+		}
+		if app.config.metrics {
+			app.requests.Add(1)
+		}
 		app.inflight.Add(1)
 		defer app.inflight.Add(-1)
 		if app.config.logRequests {
@@ -165,52 +189,53 @@ func (app *application) handler() (http.Handler, error) {
 		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
 		w.Header().Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
 		if app.draining.Load() && r.URL.Path != "/healthz" && r.URL.Path != "/readyz" {
-			writeError(w, r, 503, "Service Unavailable")
+			writeError(response, r, 503, "Service Unavailable")
 			return
 		}
-		if r.Body != nil {
+		if r.Body != nil && r.Body != http.NoBody {
 			r.Body = http.MaxBytesReader(w, r.Body, app.config.maxBody)
 		}
-		if app.applyCORS(w, r) {
+		if app.applyCORS(response, r) {
 			return
 		}
-		if _, pattern := mux.Handler(r); pattern == "" && routeMissing(mux, r) {
-			writeError(w, r, 404, "Not Found")
-			return
-		}
-		protected.ServeHTTP(w, r)
-	}), nil
-}
-
-func routeMissing(mux *http.ServeMux, r *http.Request) bool {
-	probe := r.Clone(r.Context())
-	for _, method := range []string{http.MethodGet, http.MethodPost, http.MethodDelete} {
-		probe.Method = method
-		if _, pattern := mux.Handler(probe); pattern != "" {
-			return false
-		}
-	}
-	return true
+		protected.ServeHTTP(response, r)
+	})
 }
 
 type responseWriter struct {
 	http.ResponseWriter
-	started time.Time
-	timing  bool
-	wrote   bool
+	request  *http.Request
+	started  time.Time
+	wrote    bool
+	replaced bool
 }
 
 func (w *responseWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 func (w *responseWriter) WriteHeader(status int) {
-	if !w.wrote && w.timing {
-		w.Header().Set("Server-Timing", fmt.Sprintf("app;dur=%.3f", float64(time.Since(w.started))/float64(time.Millisecond)))
+	if !w.wrote && status == http.StatusNotFound && w.request != nil && w.request.Pattern == "" {
+		// ServeMux supplies an empty pattern for its own 404. Preserve the
+		// application's error page while keeping one lookup on matched routes.
+		r := w.request
+		w.request = nil
+		writeError(w, r, status, "Not Found")
+		w.replaced = true
+		return
+	}
+	if !w.wrote && !w.started.IsZero() {
+		var timing [40]byte
+		value := append(timing[:0], "app;dur="...)
+		value = strconv.AppendFloat(value, float64(time.Since(w.started))/float64(time.Millisecond), 'f', 3, 64)
+		w.Header().Set("Server-Timing", string(value))
 	}
 	w.wrote = true
 	w.ResponseWriter.WriteHeader(status)
 }
 
 func (w *responseWriter) Write(data []byte) (int, error) {
+	if w.replaced {
+		return len(data), nil
+	}
 	if !w.wrote {
 		w.WriteHeader(http.StatusOK)
 	}

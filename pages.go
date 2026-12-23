@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"html/template"
+	"io/fs"
 	"log"
 	"maps"
 	"net/http"
@@ -30,7 +31,13 @@ var templateFunctions = template.FuncMap{"asset": assetURL, "image": responsiveI
 var views = template.Must(parseViews(templateFunctions))
 
 func parseViews(funcs template.FuncMap) (*template.Template, error) {
-	return template.New("").Funcs(funcs).ParseFS(assets, "templates/*.html")
+	patterns := []string{"src/components/*.html"}
+	if legacy, err := fs.Glob(assets, "templates/*.html"); err != nil {
+		return nil, err
+	} else if len(legacy) > 0 {
+		patterns = append([]string{"templates/*.html"}, patterns...)
+	}
+	return template.New("").Funcs(funcs).ParseFS(assets, patterns...)
 }
 
 var liveReloadRevision = func() string {

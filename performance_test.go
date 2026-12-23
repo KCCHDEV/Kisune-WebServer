@@ -2,11 +2,38 @@ package main
 
 import (
 	"context"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 )
+
+func BenchmarkHTTPDispatch(b *testing.B) {
+	_, handler := testApplication(b)
+	for _, test := range []struct {
+		name, method, path string
+		status             int
+	}{
+		{"Text", "GET", "/api/bench/text", http.StatusOK},
+		{"JSON", "GET", "/api/hello", http.StatusOK},
+		{"NotFound", "GET", "/api/missing", http.StatusNotFound},
+		{"WrongMethod", "POST", "/api/hello", http.StatusMethodNotAllowed},
+	} {
+		b.Run(test.name, func(b *testing.B) {
+			req := httptest.NewRequest(test.method, test.path, nil)
+			res := httptest.NewRecorder()
+			handler.ServeHTTP(res, req)
+			if res.Code != test.status {
+				b.Fatalf("got %d, want %d", res.Code, test.status)
+			}
+			b.ReportAllocs()
+			for b.Loop() {
+				handler.ServeHTTP(httptest.NewRecorder(), req)
+			}
+		})
+	}
+}
 
 func TestAssetVersionsAndRanges(t *testing.T) {
 	_, handler := testApplication(t)

@@ -20,7 +20,7 @@ type staticLink struct {
 }
 
 func exportSite(ctx context.Context, target string) error {
-	routes, err := fs.Sub(assets, "templates/routes")
+	routes, err := pageSources()
 	if err != nil {
 		return err
 	}
@@ -39,7 +39,7 @@ func exportSite(ctx context.Context, target string) error {
 	return nil
 }
 
-func buildStaticSite(ctx context.Context, source, public fs.FS, catalog func() staticCatalog) (map[string][]byte, int, error) {
+func buildStaticSite(ctx context.Context, sources []fs.FS, public fs.FS, catalog func() staticCatalog) (map[string][]byte, int, error) {
 	files := make(map[string][]byte)
 	funcs := maps.Clone(templateFunctions)
 	funcs["image"] = exportedImage(ctx, catalog, files)
@@ -47,7 +47,7 @@ func buildStaticSite(ctx context.Context, source, public fs.FS, catalog func() s
 	if err != nil {
 		return nil, 0, err
 	}
-	routes, err := discoverRoutes(source, funcs)
+	routes, err := discoverRouteTrees(sources, funcs)
 	if err != nil {
 		return nil, 0, err
 	}
