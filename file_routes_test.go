@@ -1,6 +1,7 @@
 package main
 
 import (
+	"html"
 	"net/http"
 	"strings"
 	"testing"
@@ -10,7 +11,7 @@ import (
 func TestFileRoutes(t *testing.T) {
 	_, handler := testApplication(t)
 	guide := request(t, handler, "GET", "/docs/guides", "", nil, 200)
-	if !strings.Contains(guide.Body.String(), "<title>คู่มือ · Kitsune</title>") ||
+	if !strings.Contains(guide.Body.String(), "<title>คู่มือ · "+html.EscapeString(projectName)+"</title>") ||
 		!strings.Contains(guide.Body.String(), `aria-label="คู่มือ Kitsune"`) {
 		t.Fatal("page is missing its metadata or directory layout")
 	}
@@ -41,10 +42,10 @@ func TestFileRouteNestedLayouts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	html := string(body)
-	if !strings.Contains(html, "<title>latte &amp; cream · Kitsune</title>") ||
-		!strings.Contains(html, "<section><article><p>latte &amp; cream</p></article></section>") {
-		t.Fatalf("unexpected layout or title: %s", html)
+	output := string(body)
+	if !strings.Contains(output, "<title>latte &amp; cream · "+html.EscapeString(projectName)+"</title>") ||
+		!strings.Contains(output, "<section><article><p>latte &amp; cream</p></article></section>") {
+		t.Fatalf("unexpected layout or title: %s", output)
 	}
 	if _, err := discoverFileRoutes(fstest.MapFS{"[...path]/child/page.html": {Data: []byte("invalid")}}); err == nil {
 		t.Fatal("non-terminal catch-all pattern was accepted")

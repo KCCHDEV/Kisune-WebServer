@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{if .Title}}{{.Title}} · Kitsune{{else}}Kitsune — ว่องไว แสนกล ครบในตัวเดียว{{end}}</title>
+  <title>{{if .Title}}{{.Title}} · {{.Project}}{{else}}{{.Project}}{{if .Examples}} — ว่องไว แสนกล ครบในตัวเดียว{{end}}{{end}}</title>
   <meta name="description" content="{{.Description}}">
   <link rel="stylesheet" href="{{asset "style.css"}}">
   <script src="{{asset "theme.js"}}"></script>
@@ -13,12 +13,14 @@
 <body hx-boost="true" hx-ext="preload">
   <nav class="nav" aria-label="เมนูหลัก">
     <div class="container nav-inner">
-      <a class="brand" href="/" preload>Kitsune</a>
+      <a class="brand" href="/" preload>{{.Project}}</a>
       <div class="nav-links">
+        {{if .Examples}}
         <a href="/docs" preload>เอกสาร</a>
         <a href="/examples" preload>ตัวอย่าง</a>
         <a href="/users" preload>ผู้ใช้</a>
         <a href="/benchmark" preload>Benchmark</a>
+        {{else}}<a href="/openapi" preload>API</a>{{end}}
       </div>
       <div class="nav-actions">
         <button class="btn btn-ghost btn-sm" type="button" onclick="toggleTheme()">สลับธีม</button>
@@ -32,8 +34,8 @@
   </main>
   <footer class="footer">
     <div class="container footer-inner">
-      <a href="/">Kitsune</a>
-      <a href="/about">เกี่ยวกับ</a>
+      <a href="/">{{.Project}}</a>
+      {{if .Examples}}<a href="/about">เกี่ยวกับ</a>{{end}}
       <a href="/openapi">API</a>
     </div>
   </footer>
@@ -45,7 +47,7 @@
 <section class="hero">
   <div class="container hero-inner">
     <div class="hero-copy">
-      <h1 class="hero-title">Kitsune</h1>
+      <h1 class="hero-title">{{.}}</h1>
       <p class="hero-lead">เว็บเซิร์ฟเวอร์ Go สำหรับ HTML, JSON, SQLite และการสื่อสารแบบเรียลไทม์</p>
       <div class="hero-cta">
         <a class="btn btn-primary" href="/docs">เริ่มใช้งาน</a>
@@ -142,11 +144,13 @@
 
 
 {{define "openapi"}}
-<h1>Kitsune API</h1>
+<h1>API</h1>
 <ul>
   <li><a href="/api/hello" hx-boost="false">GET /api/hello</a></li>
+  {{if .}}
   <li><a href="/api/users" hx-boost="false">GET /api/users</a></li>
   <li><a href="/api/me" hx-boost="false">GET /api/me</a></li>
+  {{end}}
 </ul>
 <p><a href="/openapi/json" hx-boost="false">เปิด OpenAPI JSON</a></p>
 {{end}}

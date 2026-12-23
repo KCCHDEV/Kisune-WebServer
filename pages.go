@@ -7,6 +7,7 @@ import (
 	"errors"
 	"html/template"
 	"log"
+	"maps"
 	"net/http"
 	"os"
 	"strconv"
@@ -17,8 +18,10 @@ import (
 
 type page struct {
 	Title, Description, View string
+	Project                  string
 	Data                     any
 	Wide                     bool
+	Examples                 bool
 	LiveReload               string
 }
 
@@ -33,8 +36,9 @@ var liveReloadRevision = func() string {
 
 func pageBytes(p page) ([]byte, error) {
 	p.LiveReload = liveReloadRevision
+	p.Project, p.Examples = projectName, exampleFeatures
 	if p.Description == "" {
-		p.Description = "Kitsune เว็บเซิร์ฟเวอร์และตัวอย่างการพัฒนาเว็บด้วย Go"
+		p.Description = p.Project + " เว็บแอปพลิเคชัน Go"
 	}
 	var body bytes.Buffer
 	if err := views.ExecuteTemplate(&body, "header", p); err != nil {
@@ -43,7 +47,7 @@ func pageBytes(p page) ([]byte, error) {
 	if err := views.ExecuteTemplate(&body, p.View, p.Data); err != nil {
 		return nil, err
 	}
-	if err := views.ExecuteTemplate(&body, "footer", nil); err != nil {
+	if err := views.ExecuteTemplate(&body, "footer", p); err != nil {
 		return nil, err
 	}
 	return body.Bytes(), nil
@@ -79,16 +83,18 @@ func (app *application) cachedPage(mux *http.ServeMux, path string, ttl time.Dur
 }
 
 func (app *application) pageRoutes(mux *http.ServeMux) {
-	app.cachedPage(mux, "/{$}", 60*time.Second, page{View: "home", Wide: true})
-	app.cachedPage(mux, "/about", 5*time.Minute, page{Title: "เกี่ยวกับ", View: "about"})
-	app.cachedPage(mux, "/examples", 5*time.Minute, page{Title: "ตัวอย่าง", View: "examples"})
-	app.cachedPage(mux, "/docs", 5*time.Minute, page{Title: "เอกสาร", Description: "เอกสาร Kitsune", View: "docs"})
-	mux.HandleFunc("GET /users", app.listUsers)
-	mux.HandleFunc("POST /users", app.createUser)
-	mux.HandleFunc("GET /users/{id}", app.findUser)
-	mux.HandleFunc("DELETE /users/{id}", app.removeUser)
+	if exampleFeatures {
+		app.cachedPage(mux, "/{$}", 60*time.Second, page{View: "home", Data: projectName, Wide: true})
+		app.cachedPage(mux, "/about", 5*time.Minute, page{Title: "เกี่ยวกับ", View: "about"})
+		app.cachedPage(mux, "/examples", 5*time.Minute, page{Title: "ตัวอย่าง", View: "examples"})
+		app.cachedPage(mux, "/docs", 5*time.Minute, page{Title: "เอกสาร", Description: "เอกสาร Kitsune", View: "docs"})
+		mux.HandleFunc("GET /users", app.listUsers)
+		mux.HandleFunc("POST /users", app.createUser)
+		mux.HandleFunc("GET /users/{id}", app.findUser)
+		mux.HandleFunc("DELETE /users/{id}", app.removeUser)
+	}
 	mux.HandleFunc("GET /openapi", func(w http.ResponseWriter, r *http.Request) {
-		renderPage(w, 200, page{Title: "Kitsune API", View: "openapi"})
+		renderPage(w, 200, page{Title: "API", View: "openapi", Data: exampleFeatures})
 	})
 	mux.HandleFunc("GET /openapi/json", openAPI)
 }
@@ -116,12 +122,17 @@ type todo struct {
 }
 
 func (app *application) pageModules() map[string]pageModule {
-	return map[string]pageModule{
+	if !exampleFeatures {
+		return app.projectModules()
+	}
+	modules := map[string]pageModule{
 		"todos": {load: app.loadTodos, actions: map[string]http.HandlerFunc{
 			"add": app.createTodo, "remove": app.removeTodo,
 		}},
 		"product": {load: app.loadProduct},
 	}
+	maps.Copy(modules, app.projectModules())
+	return modules
 }
 
 func (app *application) loadProduct(ctx context.Context, request pageRequest) (any, error) {
@@ -129,7 +140,7 @@ func (app *application) loadProduct(ctx context.Context, request pageRequest) (a
 	if err != nil || id < 1 {
 		return nil, errPageNotFound
 	}
-	item, err := scanProduct(app.db.QueryRowContext(ctx, "SELECT id,name,category,price FROM products WHERE id = ?", id))
+	item, err := scanProduct(app.db.reader.QueryRowContext(ctx, "SELECT id,name,category,price FROM products WHERE id = ?", id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, errPageNotFound
 	}
@@ -137,7 +148,7 @@ func (app *application) loadProduct(ctx context.Context, request pageRequest) (a
 }
 
 func (app *application) loadTodos(ctx context.Context, _ pageRequest) (any, error) {
-	return queryList(ctx, app.db, func(row scanner) (todo, error) {
+	return queryList(ctx, app.db.reader, func(row scanner) (todo, error) {
 		var item todo
 		err := row.Scan(&item.ID, &item.Text)
 		return item, err
@@ -154,7 +165,7 @@ func (app *application) createTodo(w http.ResponseWriter, r *http.Request) {
 		validationError(w, r, []validationIssue{{"text", "ข้อความต้องยาว 1–80 ตัวอักษร"}})
 		return
 	}
-	if _, err := app.db.ExecContext(r.Context(), "INSERT INTO todos (text) VALUES (?)", text); err != nil {
+	if _, err := app.db.writer.ExecContext(r.Context(), "INSERT INTO todos (text) VALUES (?)", text); err != nil {
 		internalError(w, r, err)
 		return
 	}
@@ -168,7 +179,7 @@ func (app *application) removeTodo(w http.ResponseWriter, r *http.Request) {
 		validationError(w, r, []validationIssue{{"id", "รหัสต้องเป็นจำนวนเต็มบวก"}})
 		return
 	}
-	if _, err := app.db.ExecContext(r.Context(), "DELETE FROM todos WHERE id = ?", id); err != nil {
+	if _, err := app.db.writer.ExecContext(r.Context(), "DELETE FROM todos WHERE id = ?", id); err != nil {
 		internalError(w, r, err)
 		return
 	}

@@ -33,6 +33,9 @@ func openAPI(w http.ResponseWriter, r *http.Request) {
 		{"get", "/api/bench/info", "ข้อมูลเครื่องที่รัน Go", "200", nil},
 		{"get", "/api/bench/inprocess", "ทดสอบใน process", "200", []string{"422", "429"}},
 	} {
+		if !exampleFeatures && endpoint.path != "/api/hello" && endpoint.path != "/api/cache" && !strings.HasPrefix(endpoint.path, "/api/admin/") {
+			continue
+		}
 		responses := object{}
 		for _, status := range append([]string{endpoint.success}, endpoint.statuses...) {
 			responses[status] = object{"description": status}
@@ -76,7 +79,7 @@ func openAPI(w http.ResponseWriter, r *http.Request) {
 		paths[endpoint.path].(object)[endpoint.method] = operation
 	}
 	writeJSON(w, 200, object{
-		"openapi": "3.0.3", "info": object{"title": "Kitsune API", "version": "1.0.0"}, "paths": paths,
+		"openapi": "3.0.3", "info": object{"title": projectName + " API", "version": "1.0.0"}, "paths": paths,
 		"components": object{"securitySchemes": object{"apiKey": object{"type": "apiKey", "name": "X-API-Key", "in": "header"}}},
 	})
 }

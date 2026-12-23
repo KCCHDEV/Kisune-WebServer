@@ -1,0 +1,80 @@
+package main
+
+import (
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"testing/fstest"
+)
+
+func TestProjectPresets(t *testing.T) {
+	source := fstest.MapFS{
+		"go.mod":                             {Data: []byte("module example.com/kitsune\n\ngo 1.25.0\n")},
+		".env":                               {Data: []byte("private")},
+		"data.sqlite":                        {Data: []byte("private")},
+		"public/.private.json":               {Data: []byte("private")},
+		"public/app.css":                     {Data: []byte("body {}")},
+		"public/bench.js":                    {Data: []byte("example")},
+		"templates/routes/example/page.html": {Data: []byte("<h1>Example</h1>")},
+	}
+	for _, name := range append(append([]string(nil), sourceFiles...), exampleTests...) {
+		source[name] = &fstest.MapFile{Data: []byte("fixture")}
+	}
+	for _, preset := range []string{"blank", "examples"} {
+		t.Run(preset, func(t *testing.T) {
+			files, err := projectFiles(source, project{name: "My App", module: "example.com/app", preset: preset})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(files["go.mod"]), "module example.com/app") ||
+				!strings.Contains(string(files["project.go"]), `projectName = "My App"`) {
+				t.Fatal("project identity was not applied")
+			}
+			for _, name := range []string{".env", "data.sqlite", "public/.private.json"} {
+				if _, ok := files[name]; ok {
+					t.Errorf("copied %s", name)
+				}
+			}
+			for _, name := range []string{"public/bench.js", "templates/routes/example/page.html", "server_test.go"} {
+				if _, ok := files[name]; ok != (preset == "examples") {
+					t.Errorf("unexpected example file %s in %s preset", name, preset)
+				}
+			}
+			if preset == "blank" && (len(files["templates/routes/page.html"]) == 0 || len(files["smoke_test.go"]) == 0) {
+				t.Fatal("blank starter is missing its home page or smoke test")
+			}
+		})
+	}
+}
+
+func TestWriteProjectWillNotOverwriteAndCleansFailedCreation(t *testing.T) {
+	parent := t.TempDir()
+	target := filepath.Join(parent, "new")
+	if err := writeProject(target, map[string][]byte{"public/site.txt": []byte("original")}); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeProject(target, map[string][]byte{"public/site.txt": []byte("replacement")}); err == nil {
+		t.Fatal("an existing target was accepted")
+	}
+	if data, err := os.ReadFile(filepath.Join(target, "public", "site.txt")); err != nil || string(data) != "original" {
+		t.Fatalf("existing project changed: %q %v", data, err)
+	}
+	broken := filepath.Join(parent, "broken")
+	if err := writeProject(broken, map[string][]byte{"same": nil, "same/file": nil}); err == nil {
+		t.Fatal("an invalid file layout was accepted")
+	}
+	if _, err := os.Stat(broken); !os.IsNotExist(err) {
+		t.Fatalf("failed creation left its target directory: %v", err)
+	}
+}
+
+func TestDistributionSourcesExist(t *testing.T) {
+	source := os.DirFS("../..")
+	for _, name := range append(append([]string(nil), sourceFiles...), exampleTests...) {
+		if _, err := fs.Stat(source, name); err != nil {
+			t.Errorf("generator source %s: %v", name, err)
+		}
+	}
+}

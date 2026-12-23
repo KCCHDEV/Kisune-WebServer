@@ -17,7 +17,7 @@ import (
 
 func testApplication(t testing.TB) (*application, http.Handler) {
 	t.Helper()
-	db, err := openDatabase(filepath.Join(t.TempDir(), "test.sqlite"))
+	db, err := openDatabase(filepath.Join(t.TempDir(), "test.sqlite"), 4)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,16 +176,16 @@ func TestExistingDatabase(t *testing.T) {
 	if err := old.Close(); err != nil {
 		t.Fatal(err)
 	}
-	db, err := openDatabase(file)
+	db, err := openDatabase(file, 4)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer db.Close()
 	var name string
-	if err := db.QueryRow("SELECT name FROM users WHERE id = 123").Scan(&name); err != nil || name != "Existing" {
+	if err := db.reader.QueryRow("SELECT name FROM users WHERE id = 123").Scan(&name); err != nil || name != "Existing" {
 		t.Fatalf("existing user changed: %q, %v", name, err)
 	}
-	if err := db.QueryRow("SELECT name FROM products WHERE id = 123").Scan(&name); err != nil || name != "Existing product" {
+	if err := db.reader.QueryRow("SELECT name FROM products WHERE id = 123").Scan(&name); err != nil || name != "Existing product" {
 		t.Fatalf("existing product changed: %q, %v", name, err)
 	}
 }

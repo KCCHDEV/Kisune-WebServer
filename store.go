@@ -3,10 +3,12 @@ package main
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
+	"errors"
 	"fmt"
 	"time"
 
-	_ "modernc.org/sqlite"
+	"modernc.org/sqlite"
 )
 
 type user struct {
@@ -25,30 +27,74 @@ type product struct {
 
 const productCount = 10000
 
-func openDatabase(file string) (*sql.DB, error) {
-	db, err := sql.Open("sqlite", file)
+type database struct {
+	reader, writer *sql.DB
+}
+
+func (db *database) Close() error {
+	if db.reader == db.writer {
+		return db.writer.Close()
+	}
+	return errors.Join(db.reader.Close(), db.writer.Close())
+}
+
+type sqliteConnector struct {
+	file      string
+	queryOnly bool
+}
+
+var sqliteDriver = &sqlite.Driver{}
+
+func (c sqliteConnector) Driver() driver.Driver { return sqliteDriver }
+
+func (c sqliteConnector) Connect(ctx context.Context) (driver.Conn, error) {
+	conn, err := c.Driver().Open(c.file)
 	if err != nil {
 		return nil, err
 	}
-	// Use one connection so the connection-local pragmas apply to every query.
-	db.SetMaxOpenConns(1)
+	pragmas := "PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;"
+	if c.queryOnly {
+		pragmas += " PRAGMA query_only = ON;"
+	}
+	if _, err := conn.(driver.ExecerContext).ExecContext(ctx, pragmas, nil); err != nil {
+		conn.Close()
+		return nil, err
+	}
+	return conn, nil
+}
+
+func openDatabase(file string, readers int) (*database, error) {
+	writer := sql.OpenDB(sqliteConnector{file: file})
+	writer.SetMaxOpenConns(1)
+	writer.SetMaxIdleConns(1)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	if err := initializeDatabase(ctx, db); err != nil {
-		db.Close()
+
+	var journal string
+	if err := writer.QueryRowContext(ctx, "PRAGMA journal_mode = WAL").Scan(&journal); err != nil {
+		writer.Close()
+		return nil, fmt.Errorf("configure SQLite journal: %w", err)
+	}
+	if err := initializeDatabase(ctx, writer); err != nil {
+		writer.Close()
 		return nil, fmt.Errorf("initialize SQLite: %w", err)
 	}
-	return db, nil
+	// An in-memory or temporary database is local to its connection.
+	if journal != "wal" || readers == 0 {
+		return &database{reader: writer, writer: writer}, nil
+	}
+	reader := sql.OpenDB(sqliteConnector{file: file, queryOnly: true})
+	reader.SetMaxOpenConns(readers)
+	reader.SetMaxIdleConns(readers)
+	if err := reader.PingContext(ctx); err != nil {
+		reader.Close()
+		writer.Close()
+		return nil, fmt.Errorf("initialize SQLite readers: %w", err)
+	}
+	return &database{reader: reader, writer: writer}, nil
 }
 
 func initializeDatabase(ctx context.Context, db *sql.DB) error {
-	if _, err := db.ExecContext(ctx, `
-		PRAGMA busy_timeout = 5000;
-		PRAGMA journal_mode = WAL;
-		PRAGMA foreign_keys = ON;
-	`); err != nil {
-		return err
-	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -75,6 +121,9 @@ func initializeDatabase(ctx context.Context, db *sql.DB) error {
 		DELETE FROM go_sessions WHERE expires <= unixepoch();
 	`); err != nil {
 		return err
+	}
+	if !exampleFeatures {
+		return tx.Commit()
 	}
 	result, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO kitsune_migrations VALUES ('go-initial-seed')")
 	if err != nil {

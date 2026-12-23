@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"context"
 	"crypto/subtle"
-	"database/sql"
 	"embed"
 	"encoding/json"
 	"errors"
@@ -27,6 +26,7 @@ type configuration struct {
 	host, port, dbFile, adminKey                   string
 	production, logRequests, serverTiming, metrics bool
 	maxBody                                        int64
+	dbReaders                                      int
 	sessionTTL, shutdownTimeout                    time.Duration
 	allowedOrigins, corsOrigins                    []string
 	corsCredentials                                bool
@@ -52,6 +52,10 @@ func loadConfig() (configuration, error) {
 		return cfg, err
 	}
 	cfg.maxBody = int64(bodyMB) * 1024 * 1024
+	cfg.dbReaders, err = strconv.Atoi(env("DB_READERS", "4"))
+	if err != nil || cfg.dbReaders < 0 || cfg.dbReaders > 32 {
+		return cfg, errors.New("DB_READERS is out of range")
+	}
 	ttl, err := positiveInt("SESSION_TTL", 604800, 31536000)
 	if err != nil {
 		return cfg, err
@@ -82,7 +86,7 @@ func splitOrigins(value string) []string {
 }
 
 type application struct {
-	db        *sql.DB
+	db        *database
 	config    configuration
 	ctx       context.Context
 	cancel    context.CancelFunc
@@ -97,7 +101,7 @@ type application struct {
 	benchSlot chan struct{}
 }
 
-func newApplication(ctx context.Context, db *sql.DB, cfg configuration) *application {
+func newApplication(ctx context.Context, db *database, cfg configuration) *application {
 	ctx, cancel := context.WithCancel(ctx)
 	return &application{
 		db: db, config: cfg, ctx: ctx, cancel: cancel, started: time.Now(),
@@ -117,8 +121,10 @@ func (app *application) handler() (http.Handler, error) {
 	mux := http.NewServeMux()
 	app.apiRoutes(mux)
 	app.pageRoutes(mux)
-	app.demoRoutes(mux)
-	app.benchRoutes(mux)
+	if exampleFeatures {
+		app.demoRoutes(mux)
+		app.benchRoutes(mux)
+	}
 	if err := app.fileRoutes(mux); err != nil {
 		return nil, err
 	}
@@ -224,7 +230,7 @@ func (app *application) ready(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	start := time.Now()
 	var one int
-	ok := app.db.QueryRowContext(ctx, "SELECT 1").Scan(&one) == nil
+	ok := app.db.reader.QueryRowContext(ctx, "SELECT 1").Scan(&one) == nil
 	status, code := "ready", 200
 	if !ok {
 		status, code = "unavailable", 503

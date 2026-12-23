@@ -20,6 +20,20 @@ go build -o dist/kitsune .
 
 บน Windows ใช้ `go build -o dist/kitsune.exe .` แล้วรัน `./dist/kitsune.exe` ตัว executable อ่านและสร้างฐานข้อมูลเทียบกับไดเรกทอรีที่ใช้รัน หรือจากพาธที่กำหนดใน `DB_FILE`
 
+## สร้างโปรเจกต์ใหม่
+
+จากไดเรกทอรี Kitsune ให้เลือกโฟลเดอร์ปลายทางใหม่ แล้วเริ่ม dev server จากโฟลเดอร์ที่สร้าง
+
+```sh
+go run ./cmd/create -name "My Shop" -module example.com/shop ../my-shop
+cd ../my-shop
+go run ./cmd/dev
+```
+
+ค่าเริ่มต้นคือ `-preset blank` ซึ่งมีหน้าเริ่มต้น, routing, แคช, Go dev server และ SQLite schema พร้อมใช้งาน ใช้ `-preset examples` เพื่อรวมหน้าตัวอย่าง, benchmark และข้อมูลสาธิตด้วย โปรแกรมสร้างโฟลเดอร์ใหม่เท่านั้นและคัดลอกไฟล์โค้ดกับ assets ที่โปรเจกต์ต้องใช้ ไฟล์ฐานข้อมูล, `.env` และประวัติ Git อยู่ในโฟลเดอร์ต้นทาง
+
+ลงทะเบียน loader กับ server actions ของโปรเจกต์ใน `projectModules` ที่ `project.go` แล้วอ้างชื่อโมดูลจาก `route.json`
+
 ## โหมดพัฒนา
 
 ```sh
@@ -35,6 +49,8 @@ go test -run '^$' -bench BenchmarkPublicResponses -benchmem
 ```
 
 Benchmark นี้วัด HTTP handler ใน process หลังอุ่นแคชแล้ว ครอบคลุม CSS และหน้า HTML ทั้งแบบบีบอัดและแบบส่งเดิม เซิร์ฟเวอร์สร้างข้อมูล gzip หรือ Brotli ครั้งแรกตาม encoding ที่ถูกขอ และนำมาใช้ซ้ำจนกว่าเนื้อหาจะหมดอายุ ไฟล์ CSS และ JavaScript ที่อ้างด้วยเวอร์ชันตามเนื้อหาใช้ browser cache ระยะยาวได้
+
+ใช้ `go test -run '^$' -bench BenchmarkSQLite -benchmem` เพื่อเปรียบเทียบการอ่าน SQLite แบบคิวร่วมกับการแยก reader pool ทั้งตอนอ่านพร้อมกันและตอนมีธุรกรรมเขียนค้างอยู่
 
 ## เส้นทาง
 
@@ -81,6 +97,7 @@ Benchmark นี้วัด HTTP handler ใน process หลังอุ่�
 | `HOST` | ว่าง | ที่อยู่รับการเชื่อมต่อ ตั้งเป็น `127.0.0.1` เพื่อจำกัดให้เข้าจากเครื่องเดียวกัน |
 | `PORT` | `3000` | พอร์ต HTTP |
 | `DB_FILE` | `data.sqlite` | พาธ SQLite |
+| `DB_READERS` | `4` | จำนวนการเชื่อมต่ออ่านสำหรับ SQLite ที่ใช้ WAL ตั้งเป็น `0` เพื่อใช้การเชื่อมต่อเดียวสำหรับอ่านและเขียน |
 | `NODE_ENV` | โหมดพัฒนา | ตั้งเป็น `production` เพื่อเปิด Secure cookies และปิดการเข้าสู่ระบบตัวอย่าง |
 | `ADMIN_KEY` | `dev-secret` ในโหมดพัฒนา | ค่า `X-API-Key` สำหรับ API ผู้ดูแล โหมด production ต้องกำหนดค่านี้เพื่อเปิดใช้ API ผู้ดูแล |
 | `SESSION_TTL` | `604800` | อายุ session เป็นวินาที |
@@ -98,5 +115,7 @@ Benchmark นี้วัด HTTP handler ใน process หลังอุ่�
 ## ฐานข้อมูลจากรุ่นก่อน
 
 ตั้ง `DB_FILE` ให้ชี้ไปยัง SQLite เดิมเพื่ออ่านข้อมูลในตาราง `users` และ `products` โปรแกรม Go จะสร้างตารางสำหรับ session และรายการ todos เพิ่มเมื่อเริ่มรัน Session เริ่มใหม่เมื่อสลับมาใช้ Go
+
+สำหรับฐานข้อมูลบนดิสก์ Kitsune ใช้ WAL และแยก reader pool ออกจาก writer หนึ่งการเชื่อมต่อ ผู้อ่านจะเห็นข้อมูลที่ commit แล้ว ส่วน SQLite แบบ in-memory ใช้การเชื่อมต่อเดียวกันทั้งอ่านและเขียน
 
 ชุดติดตั้งฟีเจอร์ `create/setup` และส่วนเสริม CMS, จัดการสมาชิก, คลังไฟล์, ฟอร์มติดต่อ, ระบบคิวงาน, load balancer และตัวสร้างวิดีโออยู่ในประวัติ Git ของรุ่นก่อน

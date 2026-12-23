@@ -5,6 +5,7 @@ go 1.25.0
 require (
 	github.com/andybalholm/brotli v1.1.1
 	github.com/gorilla/websocket v1.5.3
+	golang.org/x/mod v0.27.0
 	modernc.org/sqlite v1.39.1
 )
 

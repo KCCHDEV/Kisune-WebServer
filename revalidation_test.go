@@ -148,7 +148,7 @@ func TestPageActionsAndOnDemandRevalidation(t *testing.T) {
 		t.Fatal("saving a todo did not invalidate and refresh the page")
 	}
 	var id int64
-	if err := app.db.QueryRow("SELECT id FROM todos WHERE text = 'fresh note'").Scan(&id); err != nil {
+	if err := app.db.reader.QueryRow("SELECT id FROM todos WHERE text = 'fresh note'").Scan(&id); err != nil {
 		t.Fatal(err)
 	}
 	request(t, handler, "POST", fmt.Sprintf("%s/_/remove?id=%d", todos, id), "", form, 303)

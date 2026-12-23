@@ -26,7 +26,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	db, err := openDatabase(config.dbFile)
+	db, err := openDatabase(config.dbFile, config.dbReaders)
 	if err != nil {
 		return err
 	}

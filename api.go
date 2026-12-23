@@ -45,13 +45,15 @@ func (app *application) apiRoutes(mux *http.ServeMux) {
 		}
 		writeJSON(w, 200, map[string]string{"message": "สวัสดี " + name + " ", "time": time.Now().UTC().Format("2006-01-02T15:04:05.000Z")})
 	})
-	mux.HandleFunc("GET /api/users", app.listUsers)
-	mux.HandleFunc("POST /api/users", app.createUser)
-	mux.HandleFunc("GET /api/users/{id}", app.findUser)
-	mux.HandleFunc("DELETE /api/users/{id}", app.removeUser)
-	mux.HandleFunc("GET /api/me", app.currentSession)
-	mux.HandleFunc("POST /api/me", app.createSession)
-	mux.HandleFunc("DELETE /api/me", app.deleteSession)
+	if exampleFeatures {
+		mux.HandleFunc("GET /api/users", app.listUsers)
+		mux.HandleFunc("POST /api/users", app.createUser)
+		mux.HandleFunc("GET /api/users/{id}", app.findUser)
+		mux.HandleFunc("DELETE /api/users/{id}", app.removeUser)
+		mux.HandleFunc("GET /api/me", app.currentSession)
+		mux.HandleFunc("POST /api/me", app.createSession)
+		mux.HandleFunc("DELETE /api/me", app.deleteSession)
+	}
 	mux.HandleFunc("GET /api/cache", app.cacheStats)
 	mux.HandleFunc("DELETE /api/admin/cache", app.requireAdmin(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"ok": true, "removed": app.cache.clear()})
@@ -98,7 +100,7 @@ func (app *application) revalidateCache(w http.ResponseWriter, r *http.Request) 
 const userFields = "id, name, email, created_at"
 
 func (app *application) listUsers(w http.ResponseWriter, r *http.Request) {
-	list, err := queryList(r.Context(), app.db, scanUser, "SELECT "+userFields+" FROM users ORDER BY id DESC")
+	list, err := queryList(r.Context(), app.db.reader, scanUser, "SELECT "+userFields+" FROM users ORDER BY id DESC")
 	if err != nil {
 		internalError(w, r, err)
 		return
@@ -138,7 +140,7 @@ func (app *application) createUser(w http.ResponseWriter, r *http.Request) {
 		validationError(w, r, issues)
 		return
 	}
-	u, err := scanUser(app.db.QueryRowContext(r.Context(),
+	u, err := scanUser(app.db.writer.QueryRowContext(r.Context(),
 		"INSERT INTO users (name,email) VALUES (?,?) RETURNING "+userFields, input.Name, input.Email))
 	if err != nil {
 		var sqliteErr *sqlite.Error
@@ -184,7 +186,7 @@ func (app *application) findUser(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	u, err := scanUser(app.db.QueryRowContext(r.Context(), "SELECT "+userFields+" FROM users WHERE id = ?", id))
+	u, err := scanUser(app.db.reader.QueryRowContext(r.Context(), "SELECT "+userFields+" FROM users WHERE id = ?", id))
 	if errors.Is(err, sql.ErrNoRows) {
 		writeError(w, r, 404, "ไม่พบผู้ใช้")
 		return
@@ -205,7 +207,7 @@ func (app *application) removeUser(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	result, err := app.db.ExecContext(r.Context(), "DELETE FROM users WHERE id = ?", id)
+	result, err := app.db.writer.ExecContext(r.Context(), "DELETE FROM users WHERE id = ?", id)
 	if err != nil {
 		internalError(w, r, err)
 		return
@@ -228,7 +230,7 @@ func (app *application) removeUser(w http.ResponseWriter, r *http.Request) {
 
 func (app *application) adminStats(w http.ResponseWriter, r *http.Request) {
 	var count int
-	if err := app.db.QueryRowContext(r.Context(), "SELECT count(*) FROM users").Scan(&count); err != nil {
+	if err := app.db.reader.QueryRowContext(r.Context(), "SELECT count(*) FROM users").Scan(&count); err != nil {
 		internalError(w, r, err)
 		return
 	}
@@ -251,7 +253,7 @@ func (app *application) sessionName(r *http.Request, purpose string) (any, error
 		return nil, err
 	}
 	var name string
-	err = app.db.QueryRowContext(r.Context(),
+	err = app.db.reader.QueryRowContext(r.Context(),
 		"SELECT name FROM go_sessions WHERE token = ? AND purpose = ? AND expires > unixepoch()",
 		sessionDigest(cookie.Value), purpose).Scan(&name)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -261,7 +263,7 @@ func (app *application) sessionName(r *http.Request, purpose string) (any, error
 }
 
 func (app *application) rotateSession(w http.ResponseWriter, r *http.Request, purpose, name string) error {
-	tx, err := app.db.BeginTx(r.Context(), nil)
+	tx, err := app.db.writer.BeginTx(r.Context(), nil)
 	if err != nil {
 		return err
 	}

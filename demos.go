@@ -58,7 +58,7 @@ func (app *application) searchProducts(w http.ResponseWriter, r *http.Request) {
 	items := []product{}
 	if q != "" {
 		var err error
-		items, err = queryList(r.Context(), app.db, scanProduct,
+		items, err = queryList(r.Context(), app.db.reader, scanProduct,
 			"SELECT id,name,category,price FROM products WHERE instr(lower(name),lower(?)) > 0 ORDER BY id LIMIT 20", q)
 		if err != nil {
 			internalError(w, r, err)
@@ -70,7 +70,7 @@ func (app *application) searchProducts(w http.ResponseWriter, r *http.Request) {
 
 func (app *application) moreProducts(w http.ResponseWriter, r *http.Request) {
 	after, _ := strconv.Atoi(r.URL.Query().Get("after"))
-	items, err := queryList(r.Context(), app.db, scanProduct,
+	items, err := queryList(r.Context(), app.db.reader, scanProduct,
 		"SELECT id,name,category,price FROM products WHERE id > ? ORDER BY id LIMIT 20", after)
 	if err != nil {
 		internalError(w, r, err)

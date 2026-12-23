@@ -33,7 +33,7 @@ func (app *application) benchRoutes(mux *http.ServeMux) {
 		writeJSON(w, 200, map[string]any{"message": "Hello, Kitsune!", "runtime": "go", "time": time.Now().UnixMilli()})
 	})
 	mux.HandleFunc("GET /api/bench/db", func(w http.ResponseWriter, r *http.Request) {
-		row := app.db.QueryRowContext(r.Context(), "SELECT id,name,category,price FROM products WHERE id >= ? ORDER BY id LIMIT 1", 1+rand.IntN(productCount))
+		row := app.db.reader.QueryRowContext(r.Context(), "SELECT id,name,category,price FROM products WHERE id >= ? ORDER BY id LIMIT 1", 1+rand.IntN(productCount))
 		item, err := scanProduct(row)
 		if err != nil {
 			internalError(w, r, err)
@@ -64,7 +64,7 @@ func (app *application) benchRoutes(mux *http.ServeMux) {
 }
 
 func (app *application) benchProducts(ctx context.Context) ([]product, error) {
-	return queryList(ctx, app.db, scanProduct,
+	return queryList(ctx, app.db.reader, scanProduct,
 		"SELECT id,name,category,price FROM products WHERE id > ? ORDER BY id LIMIT 50", rand.IntN(productCount-50))
 }
 
