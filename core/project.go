@@ -1,0 +1,60 @@
+package core
+
+import (
+	"database/sql"
+	"html/template"
+	"io/fs"
+	"net/http"
+	"os"
+	"sync"
+
+	"github.com/a-h/templ"
+)
+
+// Project connects application code and embedded assets to the runtime.
+type Project struct {
+	Name        string
+	Examples    bool
+	Files       fs.FS
+	RegisterAPI func(*http.ServeMux)
+	Modules     func(Services) map[string]PageModule
+	Middleware  map[string]Middleware
+	Pages       map[string]TemplPage
+}
+
+// Services are available when configuring page loaders and actions.
+type Services struct {
+	Reader, Writer *sql.DB
+	RevalidatePath func(string) int
+	RevalidateTag  func(string) int
+}
+
+type site struct {
+	project            Project
+	catalog            func() staticCatalog
+	templateFunctions  template.FuncMap
+	views              *template.Template
+	liveReloadRevision string
+}
+
+func newSite(project Project) (*site, error) {
+	s := &site{project: project}
+	s.catalog = sync.OnceValue(func() staticCatalog { return loadAssetCatalog(project.Files) })
+	s.templateFunctions = template.FuncMap{"asset": s.assetURL, "image": s.responsiveImage}
+	views, err := parseViews(project.Files, s.templateFunctions)
+	if err != nil {
+		return nil, err
+	}
+	s.views = views
+	if os.Getenv("NODE_ENV") != "production" {
+		s.liveReloadRevision = os.Getenv("KITSUNE_DEV_RELOAD")
+	}
+	return s, nil
+}
+
+// TemplPage connects a path relative to src/pages with a compiled component.
+type TemplPage struct {
+	Title, Description string
+	Wide               bool
+	Render             func(PageView) templ.Component
+}

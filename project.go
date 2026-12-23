@@ -1,16 +1,31 @@
 package main
 
+import (
+	"io/fs"
+
+	"github.com/a-h/templ"
+
+	"github.com/KCCHDEV/Kisune-WebServer/core"
+	"github.com/KCCHDEV/Kisune-WebServer/src/api"
+	"github.com/KCCHDEV/Kisune-WebServer/src/pages"
+	"github.com/KCCHDEV/Kisune-WebServer/src/pages/examples/routing"
+	"github.com/KCCHDEV/Kisune-WebServer/src/pages/examples/routing/files"
+)
+
 const projectName = "Kitsune"
 
-// Generated blank projects start with application pages and infrastructure.
-var exampleFeatures = true
-
-// projectModules binds application-specific loaders and actions to route.json.
-func (app *application) projectModules() map[string]pageModule {
-	return nil
-}
-
-// projectMiddleware binds HTTP middleware names used by route.json.
-func (app *application) projectMiddleware() map[string]routeMiddleware {
-	return nil
+func project(assets fs.FS) core.Project {
+	return core.Project{
+		Name: projectName, Examples: true, Files: assets, RegisterAPI: api.Register,
+		Pages: map[string]core.TemplPage{
+			"index.templ": {Wide: true, Render: func(core.PageView) templ.Component { return pages.Home(projectName) }},
+			"templ.templ": {Title: "Templ", Render: func(core.PageView) templ.Component { return pages.TemplDemo() }},
+			"examples/routing/param_id.templ": {
+				Title: "Path parameter", Render: func(view core.PageView) templ.Component { return routing.PathParameter(view.Params["id"]) },
+			},
+			"examples/routing/files/catchall_path.templ": {
+				Title: "Wildcard route", Render: func(view core.PageView) templ.Component { return files.CatchAll(view.Params["path"]) },
+			},
+		},
+	}
 }

@@ -1,0 +1,21 @@
+package pages
+
+templ Home(projectName string) {
+<section class="hero">
+  <div class="container hero-inner">
+    <div class="hero-copy">
+      <h1 class="hero-title">{ projectName }</h1>
+      <p class="hero-lead">เว็บเซิร์ฟเวอร์ Go สำหรับ HTML, JSON, SQLite และการสื่อสารแบบเรียลไทม์</p>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="/docs">เริ่มใช้งาน</a>
+        <a class="btn btn-outline" href="/examples">ดูตัวอย่าง</a>
+      </div>
+    </div>
+    <div class="card hero-visual">
+      <h2>รันในเครื่อง</h2>
+      <pre><code>go run .</code></pre>
+      <p><a href="/healthz" hx-boost="false">ตรวจสถานะเซิร์ฟเวอร์</a></p>
+    </div>
+  </div>
+</section>
+}

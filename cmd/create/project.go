@@ -24,14 +24,20 @@ type project struct {
 }
 
 var sourceFiles = []string{
-	".gitignore", "LICENSE", "go.sum", "api.go", "benchmark.go", "cache.go",
-	"demos.go", "file_routes.go", "images.go", "main.go", "openapi.go", "pages.go", "server.go",
-	"prerender.go", "export.go", "core/routing.go", "src/api/hello.go", "static.go", "store.go", "streaming.go", "cmd/dev/main.go", "internal/output/tree.go",
+	".gitignore", "LICENSE", "go.sum", "main.go",
+	"core/api.go", "core/app.go", "core/benchmark.go", "core/cache.go", "core/demos.go",
+	"core/export.go", "core/file_routes.go", "core/images.go", "core/openapi.go", "core/pages.go",
+	"core/prerender.go", "core/project.go", "core/routing.go", "core/server.go", "core/static.go",
+	"core/store.go", "core/streaming.go", "core/views/site.html", "core/views/demos.html",
+	"core/views/benchmark.html", "src/api/hello.go", "cmd/dev/main.go", "internal/output/tree.go",
+	"src/pages/templ.templ", "src/pages/templ_templ.go", "src/pages/templ.route.json",
 }
 
-var exampleTests = []string{
-	"export_test.go", "file_routes_test.go", "images_test.go", "performance_test.go", "revalidation_test.go",
-	"routing_test.go", "server_test.go", "store_benchmark_test.go", "store_test.go", "streaming_test.go",
+var exampleSources = []string{
+	"project.go",
+	"core/export_test.go", "core/file_routes_test.go", "core/images_test.go", "core/performance_test.go",
+	"core/revalidation_test.go", "core/routing_test.go", "core/server_test.go", "core/store_benchmark_test.go",
+	"core/store_test.go", "core/streaming_test.go",
 }
 
 func projectFiles(source fs.FS, p project) (map[string][]byte, error) {
@@ -61,9 +67,16 @@ func projectFiles(source fs.FS, p project) (map[string][]byte, error) {
 	if err := mod.AddModuleStmt(p.module); err != nil {
 		return nil, err
 	}
-	// The generator is part of the distribution checkout.
-	if err := mod.DropRequire("golang.org/x/mod"); err != nil {
-		return nil, err
+	// Templ's generator still needs x/mod through x/tools.
+	for _, dependency := range mod.Require {
+		if dependency.Mod.Path == "golang.org/x/mod" {
+			version := dependency.Mod.Version
+			if err := mod.DropRequire(dependency.Mod.Path); err != nil {
+				return nil, err
+			}
+			mod.AddNewRequire("golang.org/x/mod", version, true)
+			break
+		}
 	}
 	mod.Cleanup()
 	moduleFile, err = mod.Format()
@@ -71,19 +84,18 @@ func projectFiles(source fs.FS, p project) (map[string][]byte, error) {
 		return nil, err
 	}
 	files := map[string][]byte{
-		"go.mod":     moduleFile,
-		"project.go": fmt.Appendf(nil, "package main\n\nconst projectName = %q\n\nvar exampleFeatures = %t\n\n// projectModules binds application-specific loaders and actions to route.json.\nfunc (app *application) projectModules() map[string]pageModule {\n\treturn nil\n}\n\n// projectMiddleware binds HTTP middleware names used by route.json.\nfunc (app *application) projectMiddleware() map[string]routeMiddleware {\n\treturn nil\n}\n", p.name, examples),
-		"README.md":  fmt.Appendf(nil, "# %s\n\nRun from this directory with Go 1.25 or newer.\n\n```sh\ngo run ./cmd/dev\ngo test ./...\ngo build .\n```\n\nEdit pages in `src/pages` and assets in `public`. Register your Go loaders and actions in `projectModules` in `project.go`, then reference them from a page's route configuration.\n\nSee the [Kitsune documentation](https://github.com/KCCHDEV/Kisune-WebServer) for page modules, actions, and caching.\n", p.name),
+		"go.mod":    moduleFile,
+		"README.md": fmt.Appendf(nil, "# %s\n\nRun from this directory with Go 1.25 or newer.\n\n```sh\ngo run ./cmd/dev\ngo test ./...\ngo build .\n```\n\nWrite pages in `src/pages/*.templ` and reusable UI in `src/components`. Add page components to `Project.Pages` in `project.go`. The dev server compiles templates when you edit them. Run `go generate .` before a standalone build after editing templates.\n\nSee the [Kitsune documentation](https://github.com/KCCHDEV/Kisune-WebServer) for page modules, actions, and caching.\n", p.name),
 	}
 	sources := sourceFiles
 	if examples {
-		sources = append(slices.Clone(sources), exampleTests...)
+		sources = append(slices.Clone(sources), exampleSources...)
 	}
 	for _, name := range sources {
 		if err := copySource(source, name, files); err != nil {
 			return nil, err
 		}
-		if strings.HasSuffix(name, ".go") {
+		if strings.HasSuffix(name, ".go") || strings.HasSuffix(name, ".templ") {
 			files[name] = bytes.ReplaceAll(files[name], []byte(sourceImport), []byte(destinationImport))
 		}
 	}
@@ -110,34 +122,51 @@ func projectFiles(source fs.FS, p project) (map[string][]byte, error) {
 			if entry.IsDir() || !keepAsset(name, examples) {
 				return nil
 			}
-			return copySource(source, name, files)
+			if err := copySource(source, name, files); err != nil {
+				return err
+			}
+			if strings.HasSuffix(name, ".go") || strings.HasSuffix(name, ".templ") {
+				files[name] = bytes.ReplaceAll(files[name], []byte(sourceImport), []byte(destinationImport))
+			}
+			return nil
 		})
 		if err != nil {
 			return nil, err
 		}
 	}
 	if !examples {
-		for name, resource := range map[string]string{
-			"src/pages/index.html": "starter/page.html",
-			"src/pages/route.json": "starter/route.json",
-			"smoke_test.go":        "starter/smoke.go.txt",
+		for from, to := range map[string]string{
+			"src/pages/templ.templ":      "src/pages/index.templ",
+			"src/pages/templ_templ.go":   "src/pages/index_templ.go",
+			"src/pages/templ.route.json": "src/pages/route.json",
 		} {
-			data, err := starter.ReadFile(resource)
-			if err != nil {
-				return nil, err
-			}
-			files[name] = data
+			files[to] = files[from]
+			delete(files, from)
 		}
+		config, err := starter.ReadFile("starter/project.go.txt")
+		if err != nil {
+			return nil, err
+		}
+		files["project.go"] = bytes.ReplaceAll(config, []byte("\"starter.local/"), []byte(destinationImport))
+		data, err := starter.ReadFile("starter/smoke.go.txt")
+		if err != nil {
+			return nil, err
+		}
+		files["core/starter_test.go"] = bytes.ReplaceAll(data, []byte("\"starter.local/"), []byte(destinationImport))
 	}
+	files["project.go"] = bytes.Replace(files["project.go"], []byte("const projectName = \"Kitsune\""), fmt.Appendf(nil, "const projectName = %q", p.name), 1)
 	return files, nil
 }
 
 func keepAsset(name string, examples bool) bool {
-	if !examples && (name == "public/bench.js" || name == "templates/benchmark.html" || name == "templates/demos.html" ||
-		name == "src/components/benchmark.html" || name == "src/components/demos.html") {
+	if !examples && name == "public/bench.js" {
 		return false
 	}
 	switch strings.ToLower(path.Ext(name)) {
+	case ".templ":
+		return true
+	case ".go":
+		return strings.HasSuffix(name, "_templ.go")
 	case ".html", ".json", ".css", ".js", ".woff", ".woff2", ".svg", ".png", ".jpg", ".jpeg", ".webp", ".avif", ".ico", ".gif", ".txt":
 		return true
 	default:

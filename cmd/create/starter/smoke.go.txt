@@ -1,18 +1,33 @@
-package main
+package core
 
 import (
-	"context"
+	"net/http"
 	"net/http/httptest"
+	"os"
+	"strings"
 	"testing"
+
+	"github.com/a-h/templ"
+	"starter.local/src/api"
+	"starter.local/src/pages"
 )
 
 func TestStarterRoutes(t *testing.T) {
-	db, err := openDatabase(":memory:", 0)
+	s, err := newSite(Project{
+		Name: "Starter", Files: os.DirFS(".."), RegisterAPI: api.Register,
+		Pages: map[string]TemplPage{
+			"index.templ": {Render: func(PageView) templ.Component { return pages.TemplDemo() }},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := openDatabase(":memory:", 0, false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	app := newApplication(context.Background(), db, configuration{maxBody: 16 << 20})
+	app := newApplication(t.Context(), s, db, configuration{maxBody: 16 << 20})
 	defer app.close()
 	handler, err := app.handler()
 	if err != nil {
@@ -20,9 +35,12 @@ func TestStarterRoutes(t *testing.T) {
 	}
 	for path, status := range map[string]int{"/": 200, "/healthz": 200, "/api/hello": 200, "/examples": 404} {
 		response := httptest.NewRecorder()
-		handler.ServeHTTP(response, httptest.NewRequest("GET", path, nil))
+		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
 		if response.Code != status {
 			t.Errorf("GET %s = %d, want %d", path, response.Code, status)
+		}
+		if path == "/" && (!strings.Contains(response.Body.String(), "incrementClickCount") || !strings.Contains(response.Body.String(), ">5</output>")) {
+			t.Errorf("home page is missing the server-rendered value or client script")
 		}
 	}
 }

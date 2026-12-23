@@ -68,7 +68,7 @@ func run(ctx context.Context) error {
 			running.stop()
 		}
 	}()
-	var last map[string]fileStamp
+	var last, generated map[string]fileStamp
 	ticker := time.NewTicker(350 * time.Millisecond)
 	defer ticker.Stop()
 	buildNumber := 0
@@ -82,7 +82,19 @@ func run(ctx context.Context) error {
 			buildNumber++
 			path := filepath.Join(scratch, fmt.Sprintf("kitsune-%d%s", buildNumber, executableSuffix()))
 			revision := strconv.FormatInt(time.Now().UnixNano(), 10)
-			next, err := buildAndStart(ctx, path, revision)
+			templates := maps.Clone(files)
+			maps.DeleteFunc(templates, func(name string, _ fileStamp) bool {
+				return !strings.HasSuffix(name, ".templ") && name != "go.mod" && name != "main.go"
+			})
+			if !maps.Equal(templates, generated) {
+				if err = generateViews(ctx); err == nil {
+					generated = templates
+				}
+			}
+			var next *worker
+			if err == nil {
+				next, err = buildAndStart(ctx, path, revision)
+			}
 			if err != nil {
 				if ctx.Err() == nil {
 					log.Printf("build failed: %v", err)
@@ -126,8 +138,14 @@ func sourceSnapshot() (map[string]fileStamp, error) {
 			return nil
 		}
 		name := filepath.ToSlash(path)
-		isGo := strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go")
-		isView := strings.HasPrefix(name, "src/pages/") || strings.HasPrefix(name, "src/components/") || strings.HasPrefix(name, "templates/")
+		if strings.HasSuffix(name, "_templ.go") {
+			return nil
+		}
+		if strings.HasSuffix(name, "_test.go") {
+			return nil
+		}
+		isGo := strings.HasSuffix(name, ".go")
+		isView := strings.HasPrefix(name, "src/pages/") || strings.HasPrefix(name, "src/components/") || strings.HasPrefix(name, "templates/") || strings.HasPrefix(name, "core/views/")
 		if !isGo && !isView && name != "go.mod" && name != "go.sum" && !strings.HasPrefix(name, "public/") {
 			return nil
 		}
@@ -152,6 +170,13 @@ type worker struct {
 	address *url.URL
 	stdin   io.WriteCloser
 	done    chan struct{}
+}
+
+func generateViews(ctx context.Context) error {
+	goPath := filepath.Join(runtime.GOROOT(), "bin", "go"+executableSuffix())
+	generate := exec.CommandContext(ctx, goPath, "generate", ".")
+	generate.Stdout, generate.Stderr = os.Stdout, os.Stderr
+	return generate.Run()
 }
 
 func buildAndStart(ctx context.Context, path, revision string) (*worker, error) {

@@ -1,0 +1,145 @@
+{{define "header"}}<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{template "document-title" .}}</title>
+  <meta name="description" content="{{.Description}}">
+  <link rel="stylesheet" href="{{asset "style.css"}}">
+  <script src="{{asset "theme.js"}}"></script>
+  <script src="{{asset "kit.js"}}" defer></script>
+  {{if .LiveReload}}<script src="/_kitsune/live-reload.js" data-revision="{{.LiveReload}}" defer></script>{{end}}
+</head>
+<body hx-boost="true" hx-ext="preload">
+  <nav class="nav" aria-label="เมนูหลัก">
+    <div class="container nav-inner">
+      <a class="brand" href="/" preload>{{.Project}}</a>
+      {{if not .Export}}
+        <div class="nav-links">
+          {{if .Examples}}
+          <a href="/docs" preload>เอกสาร</a>
+          <a href="/examples" preload>ตัวอย่าง</a>
+          <a href="/users" preload>ผู้ใช้</a>
+          <a href="/benchmark" preload>Benchmark</a>
+          {{else}}<a href="/openapi" preload>API</a>{{end}}
+        </div>
+      {{end}}
+      <div class="nav-actions">
+        <button class="btn btn-ghost btn-sm" type="button" onclick="toggleTheme()">สลับธีม</button>
+      </div>
+    </div>
+  </nav>
+  <main{{if not .Wide}} class="container page"{{end}}>
+{{end}}
+
+{{define "document-title"}}{{if .Title}}{{.Title}} · {{.Project}}{{else}}{{.Project}}{{if .Examples}} — ว่องไว แสนกล ครบในตัวเดียว{{end}}{{end}}{{end}}
+
+{{define "stream-loading"}}
+<div data-kitsune-stream-loading>{{.}}</div>
+{{end}}
+
+{{define "stream-result"}}
+<div data-kitsune-stream-result data-title="{{template "document-title" .}}" data-description="{{.Description}}">{{if eq .View "error"}}{{template "error" .Data}}{{else}}{{.Data}}{{end}}</div>
+<script src="{{asset "stream.js"}}" defer></script>
+{{end}}
+
+{{define "footer"}}
+  </main>
+  <footer class="footer">
+    <div class="container footer-inner">
+      <a href="/">{{.Project}}</a>
+      {{if not .Export}}
+        {{if .Examples}}<a href="/about">เกี่ยวกับ</a>{{end}}
+        <a href="/openapi">API</a>
+      {{end}}
+    </div>
+  </footer>
+</body>
+</html>
+{{end}}
+
+{{define "about"}}
+<h1>เกี่ยวกับ Kitsune</h1>
+<p>Kitsune ให้บริการหน้า HTML และ JSON API จากเซิร์ฟเวอร์ Go ตัวเดียว</p>
+<section class="card">
+  <h2>โครงสร้างเซิร์ฟเวอร์</h2>
+  <p>เส้นทาง HTTP ใช้ <code>net/http</code> หน้าเว็บแสดงผลด้วย <code>html/template</code> และข้อมูลผู้ใช้กับสินค้าเก็บใน SQLite</p>
+  <p>หน้าเว็บโหลด JavaScript, CSS และฟอนต์จากเซิร์ฟเวอร์เดียวกัน ตัวอย่าง HTML fragments ใช้ <code>kit.js</code> เพื่ออัปเดตเฉพาะส่วนของหน้า</p>
+</section>
+<section class="card">
+  <h2>นำไปใช้งาน</h2>
+  <p>โปรแกรมที่ build แล้วมีหน้าเว็บและ static assets ฝังอยู่ เปิดใช้งานได้จากไดเรกทอรีที่คุณต้องการเก็บฐานข้อมูล</p>
+  <p><a href="/docs/guides">คู่มือการใช้งาน</a></p>
+</section>
+{{end}}
+
+{{define "examples"}}
+<h1>ตัวอย่าง</h1>
+<div class="grid">
+  <section class="card"><h2><a href="/users">ผู้ใช้และ SQLite</a></h2><p>เพิ่มและลบผู้ใช้จากหน้าเว็บหรือ JSON API</p></section>
+  <section class="card"><h2><a href="/examples/htmx">HTML fragments</a></h2><p>ค้นหาและโหลดสินค้าเพิ่มโดยอัปเดตเฉพาะส่วนของหน้า</p></section>
+  <section class="card"><h2><a href="/examples/validation">Validation</a></h2><p>ตรวจข้อมูลฟอร์มจากเซิร์ฟเวอร์</p></section>
+  <section class="card"><h2><a href="/templ">Templ</a></h2><p>เขียนหน้าและ UI ด้วย Go และ JavaScript</p></section>
+  <section class="card"><h2><a href="/examples/routing">Routing</a></h2><p>อ่าน path parameters และ wildcard routes</p></section>
+  <section class="card"><h2><a href="/examples/stream" hx-boost="false">Streaming SSR</a></h2><p>เห็นโครงหน้าเว็บระหว่างรอข้อมูลสินค้า</p></section>
+  <section class="card"><h2><a href="/examples/sse">Server-Sent Events</a></h2><p>รับข้อมูลจากเซิร์ฟเวอร์อย่างต่อเนื่อง</p></section>
+  <section class="card"><h2><a href="/examples/websocket">WebSocket</a></h2><p>ส่งข้อความในห้องแชตผ่าน WebSocket</p></section>
+  <section class="card"><h2><a href="/examples/upload">อัปโหลดไฟล์</a></h2><p>อ่าน multipart form และแสดงข้อมูลไฟล์</p></section>
+  <section class="card"><h2><a href="/examples/auth">Session</a></h2><p>ทดลองเข้าสู่ระบบในโหมดพัฒนา</p></section>
+  <section class="card"><h2><a href="/examples/cache">Response cache</a></h2><p>ดูสถิติแคชและตรวจ ETag</p></section>
+</div>
+{{end}}
+
+{{define "file-page"}}{{.}}{{end}}
+{{define "static-index"}}
+<h1>หน้าที่เผยแพร่</h1>
+<ul>{{range .}}<li><a href="{{.URL}}">{{.Label}}</a></li>{{end}}</ul>
+{{end}}
+{{define "error"}}<h1>{{.}}</h1><p><a href="/">กลับหน้าแรก</a></p>{{end}}
+{{define "notice"}}<div class="alert" role="status">{{.}}</div>{{end}}
+{{define "issues"}}
+<div class="alert alert-error" role="alert"><strong>ข้อมูลไม่ถูกต้อง</strong>
+  <ul>{{range .}}<li><code>{{.Field}}</code> {{.Message}}</li>{{end}}</ul>
+</div>
+{{end}}
+
+{{define "users"}}
+<h1>ผู้ใช้</h1>
+<section class="card">
+  <h2>เพิ่มผู้ใช้</h2>
+  <form class="form" action="/users" method="post" hx-post="/users" hx-target="#user-list" hx-swap="afterbegin" hx-on--after-request="if(event.detail.successful && !event.detail.xhr.getResponseHeader('HX-Retarget')) this.reset()">
+    <label>ชื่อ <input name="name" required></label>
+    <label>อีเมล <input name="email" type="email" required></label>
+    <button class="btn btn-primary">เพิ่ม</button>
+  </form>
+  <div id="form-error" aria-live="polite"></div>
+</section>
+<ul id="user-list" class="list">{{range .}}{{template "user-row" .}}{{end}}</ul>
+{{end}}
+
+{{define "user-row"}}
+<li id="user-{{.ID}}">
+  <a href="/users/{{.ID}}">{{.Name}}</a> <span class="muted">{{.Email}}</span>
+  <button type="button" class="btn btn-sm btn-outline" hx-delete="/users/{{.ID}}" hx-target="#user-{{.ID}}" hx-swap="outerHTML" hx-confirm="ลบผู้ใช้นี้หรือไม่">ลบ</button>
+</li>
+{{end}}
+
+{{define "user"}}
+<h1>{{.Name}}</h1>
+<p>{{.Email}}</p><p>สร้างเมื่อ {{.Created}} UTC</p>
+<a href="/users">กลับไปยังรายการผู้ใช้</a>
+{{end}}
+
+
+
+{{define "openapi"}}
+<h1>API</h1>
+<ul>
+  <li><a href="/api/hello" hx-boost="false">GET /api/hello</a></li>
+  {{if .}}
+  <li><a href="/api/users" hx-boost="false">GET /api/users</a></li>
+  <li><a href="/api/me" hx-boost="false">GET /api/me</a></li>
+  {{end}}
+</ul>
+<p><a href="/openapi/json" hx-boost="false">เปิด OpenAPI JSON</a></p>
+{{end}}

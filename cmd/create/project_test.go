@@ -23,10 +23,11 @@ func TestProjectPresets(t *testing.T) {
 		"src/components/site.html":     {Data: []byte("<h1>Site</h1>")},
 		"src/pages/example/index.html": {Data: []byte("<h1>Example</h1>")},
 	}
-	for _, name := range append(append([]string(nil), sourceFiles...), exampleTests...) {
+	for _, name := range append(append([]string(nil), sourceFiles...), exampleSources...) {
 		source[name] = &fstest.MapFile{Data: []byte("fixture")}
 	}
-	source["export.go"].Data = []byte("import \"example.com/kitsune/internal/output\"")
+	source["project.go"].Data = []byte("const projectName = \"Kitsune\"")
+	source["core/export.go"].Data = []byte("import \"example.com/kitsune/internal/output\"")
 	for _, preset := range []string{"blank", "examples"} {
 		t.Run(preset, func(t *testing.T) {
 			files, err := projectFiles(source, project{name: "My App", module: "example.com/app", preset: preset})
@@ -35,7 +36,7 @@ func TestProjectPresets(t *testing.T) {
 			}
 			if !strings.Contains(string(files["go.mod"]), "module example.com/app") ||
 				!strings.Contains(string(files["project.go"]), `projectName = "My App"`) ||
-				!strings.Contains(string(files["export.go"]), `"example.com/app/internal/output"`) {
+				!strings.Contains(string(files["core/export.go"]), `"example.com/app/internal/output"`) {
 				t.Fatal("project identity was not applied")
 			}
 			for _, name := range []string{".env", "data.sqlite", "public/.private.json"} {
@@ -43,12 +44,12 @@ func TestProjectPresets(t *testing.T) {
 					t.Errorf("copied %s", name)
 				}
 			}
-			for _, name := range []string{"public/bench.js", "src/pages/example/index.html", "server_test.go"} {
+			for _, name := range []string{"public/bench.js", "src/pages/example/index.html", "core/server_test.go"} {
 				if _, ok := files[name]; ok != (preset == "examples") {
 					t.Errorf("unexpected example file %s in %s preset", name, preset)
 				}
 			}
-			if preset == "blank" && (len(files["src/pages/index.html"]) == 0 || len(files["smoke_test.go"]) == 0) {
+			if preset == "blank" && (len(files["src/pages/index.templ"]) == 0 || len(files["core/starter_test.go"]) == 0) {
 				t.Fatal("blank starter is missing its home page or smoke test")
 			}
 		})
@@ -78,7 +79,7 @@ func TestWriteProjectWillNotOverwriteAndCleansFailedCreation(t *testing.T) {
 
 func TestDistributionSourcesExist(t *testing.T) {
 	source := os.DirFS("../..")
-	for _, name := range append(append([]string(nil), sourceFiles...), exampleTests...) {
+	for _, name := range append(append([]string(nil), sourceFiles...), exampleSources...) {
 		if _, err := fs.Stat(source, name); err != nil {
 			t.Errorf("generator source %s: %v", name, err)
 		}

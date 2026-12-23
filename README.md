@@ -1,6 +1,6 @@
 # Kitsune
 
-Kitsune เป็นเว็บเซิร์ฟเวอร์ Go สำหรับหน้า HTML, JSON API และตัวอย่าง WebSocket กับ Server-Sent Events ใช้ `net/http`, `html/template` และ SQLite หน้าเว็บ, JavaScript, CSS และฟอนต์ฝังอยู่ใน executable
+Kitsune เป็นเว็บเซิร์ฟเวอร์ Go สำหรับหน้า HTML, JSON API และตัวอย่าง WebSocket กับ Server-Sent Events ใช้ `net/http`, `templ` และ SQLite หน้าเว็บ, JavaScript, CSS และฟอนต์ฝังอยู่ใน executable
 
 ## เริ่มใช้งาน
 
@@ -13,6 +13,7 @@ go run .
 เปิด [http://localhost:3000](http://localhost:3000) เซิร์ฟเวอร์จะสร้าง `data.sqlite` เมื่อเริ่มรัน
 
 ```sh
+go generate .
 go test ./...
 go vet ./...
 go build -o dist/kitsune .
@@ -32,7 +33,7 @@ go run ./cmd/dev
 
 ค่าเริ่มต้นคือ `-preset blank` ซึ่งมีหน้าเริ่มต้น, routing, แคช, Go dev server และ SQLite schema พร้อมใช้งาน ใช้ `-preset examples` เพื่อรวมหน้าตัวอย่าง, benchmark และข้อมูลสาธิตด้วย โปรแกรมสร้างโฟลเดอร์ใหม่เท่านั้นและคัดลอกไฟล์โค้ดกับ assets ที่โปรเจกต์ต้องใช้ ไฟล์ฐานข้อมูล, `.env` และประวัติ Git อยู่ในโฟลเดอร์ต้นทาง
 
-ลงทะเบียน loader กับ server actions ของโปรเจกต์ใน `projectModules` ที่ `project.go` แล้วอ้างชื่อโมดูลจาก `route.json`
+ลงทะเบียน loader กับ server actions ผ่าน `core.Project.Modules` ใน `project.go` แล้วอ้างชื่อโมดูลจาก `route.json`
 หน้าแรกของชุด `blank` เปิด prerender มาให้ หากต้องการผูก loader กับหน้าแรก ให้ใช้ `module` แทน `prerender` ใน `src/pages/route.json`
 
 ## โหมดพัฒนา
@@ -41,17 +42,17 @@ go run ./cmd/dev
 go run ./cmd/dev
 ```
 
-เปิด [http://127.0.0.1:3000](http://127.0.0.1:3000) คำสั่งนี้เฝ้าดูไฟล์ Go, templates และ static assets เมื่อ build สำเร็จจะสลับไปใช้เซิร์ฟเวอร์ใหม่และรีโหลดแท็บที่เปิดอยู่ ถ้า build ผิดพลาด เซิร์ฟเวอร์จะใช้ build ที่สำเร็จล่าสุดและแสดงข้อผิดพลาดในเทอร์มินัล
+เปิด [http://127.0.0.1:3000](http://127.0.0.1:3000) คำสั่งนี้เฝ้าดูไฟล์ Go, `.templ` และ static assets เมื่อแก้ `.templ` ระบบจะสร้างไฟล์ `*_templ.go` ให้อัตโนมัติ เมื่อ build สำเร็จจะสลับไปใช้เซิร์ฟเวอร์ใหม่และรีโหลดแท็บที่เปิดอยู่ ถ้า build ผิดพลาด เซิร์ฟเวอร์จะใช้ build ที่สำเร็จล่าสุดและแสดงข้อผิดพลาดในเทอร์มินัล
 
 ## วัดประสิทธิภาพหน้าเว็บ
 
 ```sh
-go test -run '^$' -bench BenchmarkPublicResponses -benchmem
+go test ./core -run '^$' -bench BenchmarkPublicResponses -benchmem
 ```
 
 Benchmark นี้วัด HTTP handler ใน process หลังอุ่นแคชแล้ว ครอบคลุม CSS และหน้า HTML ทั้งแบบบีบอัดและแบบส่งเดิม เซิร์ฟเวอร์สร้างข้อมูล gzip หรือ Brotli ครั้งแรกตาม encoding ที่ถูกขอ และนำมาใช้ซ้ำจนกว่าเนื้อหาจะหมดอายุ ไฟล์ CSS และ JavaScript ที่อ้างด้วยเวอร์ชันตามเนื้อหาใช้ browser cache ระยะยาวได้
 
-ใช้ `go test -run '^$' -bench BenchmarkSQLite -benchmem` เพื่อเปรียบเทียบการอ่าน SQLite แบบคิวร่วมกับการแยก reader pool ทั้งตอนอ่านพร้อมกันและตอนมีธุรกรรมเขียนค้างอยู่
+ใช้ `go test ./core -run '^$' -bench BenchmarkSQLite -benchmem` เพื่อเปรียบเทียบการอ่าน SQLite แบบคิวร่วมกับการแยก reader pool ทั้งตอนอ่านพร้อมกันและตอนมีธุรกรรมเขียนค้างอยู่
 
 ### ภาพตามขนาดหน้าจอ
 
@@ -70,40 +71,57 @@ Benchmark นี้วัด HTTP handler ใน process หลังอุ่�
 - แคชใน process เก็บได้ 48 ภาพที่แปลงแล้ว ภาพละไม่เกิน 2 MiB คำขอแรกสร้างภาพย่อ คำขอถัดไปใช้ไฟล์เดิมกับ `ETag` และ URL ที่มีเวอร์ชันใช้ browser cache ระยะยาว เมื่อคิวเต็มจะส่งไปยังไฟล์ต้นฉบับชั่วคราว
 - ใช้ภาพนิ่งจาก assets ของโปรเจกต์ที่มีขนาดไฟล์ไม่เกิน 12 MiB และความละเอียดไม่เกิน 20 ล้านพิกเซล ปรับทิศทางภาพให้ถูกต้องก่อนเพิ่มไฟล์ หากต้นฉบับอาศัย EXIF orientation
 
-ใช้ `go test -run '^$' -bench BenchmarkImageVariant -benchmem` เพื่อวัดเวลา resize/encode เทียบกับการส่งภาพจากแคช
+ใช้ `go test ./core -run '^$' -bench BenchmarkImageVariant -benchmem` เพื่อวัดเวลา resize/encode เทียบกับการส่งภาพจากแคช
 
 ## โครงสร้างและ routing ตามชื่อไฟล์
 
-เริ่มจาก `src/pages` เพื่อเพิ่มหรือแก้หน้าเว็บ ส่วน `src/components` เก็บเทมเพลตที่ใช้ร่วมกัน, `src/api` เก็บ JSON API ของโปรเจกต์ และ `public` เก็บ static assets กฎ redirect, rewrite และ headers อยู่ใน `core` ส่วนตัวประกอบเซิร์ฟเวอร์และ SQLite อยู่ใน `server.go` กับ `store.go`
+เริ่มจาก `src/pages` สำหรับหน้าเว็บและ `src/components` สำหรับ UI ที่ใช้ซ้ำ ไฟล์ Go ที่ templ สร้างจะลงท้ายด้วย `_templ.go` ให้แก้ที่ต้นฉบับ `.templ` แล้วรัน `go generate .` เมื่อต้องการอัปเดตไฟล์ที่สร้างไว้ก่อน build
 
 ```text
-main.go              จุดเริ่มต้นของเซิร์ฟเวอร์และ static export
-core/                กฎ routing ที่ใช้ร่วมกัน
-src/api/             ติดตั้ง JSON API ด้วย Go (เริ่มจาก hello.go)
-src/pages/           หน้า HTML, layouts, loaders และ config ตามชื่อไฟล์
-src/components/      เทมเพลตที่ใช้ร่วมกัน เช่น header และ footer
-templates/routing.json   กฎ headers, redirects และ rewrites ของโปรเจกต์
-public/              CSS, JavaScript, ฟอนต์ และรูปภาพ
+main.go                 เปิดเซิร์ฟเวอร์หรือ static export
+project.go              ผูกหน้าเว็บ, API, loaders และ middleware เข้ากับ runtime
+core/                   HTTP, routing, rendering, caching และ SQLite
+src/api/                JSON API ของโปรเจกต์
+src/pages/              หน้า .templ และ route.json
+src/components/         UI ที่ใช้ซ้ำ
+templates/routing.json  กฎ headers, redirects และ rewrites
+public/                 CSS, JavaScript, ฟอนต์ และรูปภาพ
 ```
-
-เพิ่ม endpoint Go ได้ใน `src/api` โดยลงทะเบียนกับ `http.ServeMux` ใน `api.Register` ระบบ API เดิมของ Kitsune ยังประกอบอยู่ใน `api.go`
 
 | ไฟล์ในโปรเจกต์ | URL |
 | --- | --- |
-| `src/pages/index.html` | `/` |
-| `src/pages/about.html` | `/about` |
-| `src/pages/users/[id].html` | `/users/{id}` |
-| `src/pages/docs/[...slug].html` | `/docs/{slug...}` |
-| `src/pages/(shop)/cart.html` | `/cart` |
-| `src/pages/products/[id]/page.html` | `/products/{id}` |
+| `src/pages/index.templ` | `/` |
+| `src/pages/about.templ` | `/about` |
+| `src/pages/shop/page.templ` | `/shop` |
+| `src/pages/users/param_id.templ` | `/users/{id}` |
+| `src/pages/docs/catchall_slug.templ` | `/docs/{slug...}` |
 
-ใช้ `index.html` หรือ `page.html` สำหรับ URL ของโฟลเดอร์ ส่วนไฟล์ชื่ออื่นใช้ชื่อไฟล์เป็น URL ตั้งค่า loader, cache หรือ middleware ใน `route.json` ข้าง `index.html` หรือ `page.html` และใช้ไฟล์อย่าง `about.route.json` สำหรับ `about.html` โดยเฉพาะ เส้นทางใน `templates/routes` จากโปรเจกต์ Go รุ่นก่อนยังรองรับอยู่
+ใช้ `index.templ` หรือ `page.templ` สำหรับ URL ของโฟลเดอร์ ไฟล์ชื่ออื่นใช้ชื่อไฟล์เป็น URL ระบุ options ใน `route.json` สำหรับหน้าโฟลเดอร์ หรือเพิ่มไฟล์อย่าง `about.route.json` และ `param_id.route.json` ข้างหน้าแต่ละไฟล์ พาธใน `Project.Pages` เริ่มจาก `src/pages` เช่น `"about.templ"` หรือ `"users/param_id.templ"`
 
-- `[...path]` จับเส้นทางส่วนที่เหลือ และ `(group)` จัดกลุ่มไฟล์โดยไม่มีชื่อโฟลเดอร์อยู่ใน URL
-- `layout.html` ครอบหน้าภายในโฟลเดอร์และโฟลเดอร์ลูก วาง `{{.Content}}` ตรงตำแหน่งที่ต้องการแสดงเนื้อหา
-- วาง `not-found.html` หรือ `error.html` เพื่อกำหนดหน้าที่แสดงเมื่อ route นั้นหรือหน้าลูกโหลดหรือเรนเดอร์ไม่สำเร็จ Kitsune ใช้เทมเพลตที่อยู่ใกล้หน้าและ layout ที่ครอบเทมเพลตนั้น แสดงผลพร้อมสถานะ HTTP 404 หรือ 500 และเปิดสถานะในเทมเพลตผ่าน `.Status`
-- ใช้ `{{define "title"}}…{{end}}` และ `{{define "description"}}…{{end}}` ตั้ง metadata
-- หน้าไฟล์แบบคงที่ที่ไม่มีโมดูลใช้ response cache หนึ่งนาที ส่วนหน้าแบบพารามิเตอร์และหน้าที่มีโมดูลจะเรนเดอร์ตามคำขอ เว้นแต่จะกำหนดแคชไว้ใน `route.json`
+```go
+Pages: map[string]core.TemplPage{
+    "users/param_id.templ": {
+        Title: "User",
+        Render: func(view core.PageView) templ.Component {
+            return users.Profile(view.Params["id"])
+        },
+    },
+},
+```
+
+ใช้ฟังก์ชัน Go, `if` และ `for` ใน `.templ` เพื่อสร้าง UI บนเซิร์ฟเวอร์ ส่งข้อมูลจาก loader ผ่าน `view.Data` เข้า component และเขียน JavaScript ใน `script` block เพื่อทำงานในเบราว์เซอร์ เปิด `/templ` เพื่อดูตัวอย่างตัวนับจาก `src/pages/templ.templ` กับ `src/components/counter.templ` ใช้ `Title` และ `Description` ใน `core.TemplPage` สำหรับ metadata
+
+เพิ่ม endpoint Go ใน `src/api` โดยลงทะเบียนกับ `http.ServeMux` ใน `api.Register`
+
+### เทมเพลต HTML เดิม
+
+หน้า `.html` และเส้นทางเดิมใน `templates/routes` ยังทำงานได้ ชื่อ `[id].html` จับพารามิเตอร์หนึ่งช่วง ชื่อ `[...path].html` จับส่วนที่เหลือ และโฟลเดอร์ `(group)` จัดกลุ่มโดยไม่มีชื่อโฟลเดอร์ใน URL
+
+- `layout.html` ครอบหน้าภายในโฟลเดอร์และโฟลเดอร์ลูก วาง `{{.Content}}` ตรงตำแหน่งแสดงเนื้อหา
+- `not-found.html` และ `error.html` กำหนดหน้า HTTP 404 และ 500 ที่ Kitsune ใช้เมื่อ route หรือลูกโหลดหรือเรนเดอร์ไม่สำเร็จ
+- หน้า HTML ตั้ง metadata ผ่าน `{{define "title"}}…{{end}}` และ `{{define "description"}}…{{end}}`
+
+หน้าไฟล์ที่ไม่มี loader และ path parameters ใช้ response cache หนึ่งนาที ส่วนหน้าแบบพารามิเตอร์และหน้าที่มีโมดูลเรนเดอร์ตามคำขอ เว้นแต่ตั้งแคชไว้ในไฟล์ route config
 
 ### Headers, redirects, rewrites และ middleware
 
@@ -119,11 +137,11 @@ public/              CSS, JavaScript, ฟอนต์ และรูปภา�
 
 - Headers จับพาธต้นทางแบบตรงตัว หรือใช้ `/*` เพื่อรวมพาธนั้นกับพาธลูก
 - Redirect ใช้ 307 หรือ 308 เมื่อกำหนด `permanent` ส่วน rewrite เสิร์ฟจากเส้นทางปลายทางโดยคง URL เดิมในเบราว์เซอร์ ทั้งสองแบบใช้พาธภายในแบบตรงตัวและรักษา query ของคำขอ
-- ลงทะเบียน Go wrappers ใน `projectMiddleware()` ของ `project.go` แล้วอ้างชื่อใน `route.json` เช่น `{"middleware":["requireAccount"]}` ระบบเรียกตามลำดับที่ระบุ ทั้งตอนเปิดหน้าและส่ง server action หน้าแบบนี้เรนเดอร์ทุกคำขอและใช้ `Cache-Control: no-store`
+- ลงทะเบียน Go wrappers ใน `core.Project.Middleware` ใน `project.go` แล้วอ้างชื่อใน `route.json` เช่น `{"middleware":["requireAccount"]}` ระบบเรียกตามลำดับที่ระบุ ทั้งตอนเปิดหน้าและส่ง server action หน้าแบบนี้เรนเดอร์ทุกคำขอและใช้ `Cache-Control: no-store`
 
 ### โหลดข้อมูลและบันทึกข้อมูลจากหน้า
 
-เพิ่มโมดูลใน `pageModules()` แล้วระบุชื่อในไฟล์ `route.json` ข้าง `page.html` ตัวอย่างที่ใช้งานจริงอยู่ที่ `/docs/todos` และ `/examples/products/1`
+เพิ่มโมดูลผ่าน `core.Project.Modules` แล้วระบุชื่อในไฟล์ `route.json` ของหน้า ตัวอย่างที่ใช้งานจริงอยู่ที่ `/docs/todos` และ `/examples/products/1`
 
 ```json
 {
@@ -132,11 +150,11 @@ public/              CSS, JavaScript, ฟอนต์ และรูปภา�
 }
 ```
 
-- โมดูลรับ context กับ path parameters ผ่าน `pageRequest` และส่งผลลัพธ์มาให้เทมเพลตผ่าน `.Data` คืน `errPageNotFound` เพื่อแสดง HTTP 404
-- โมดูลลงทะเบียนฟอร์ม POST ผ่าน `actions` ของ `pageModule` ได้ จากเทมเพลตอ้างพาธด้วย `{{.Actions.add}}` ตัวอย่าง todos ล้างแคชหลังบันทึกสำเร็จ
+- โมดูลรับ context กับ path parameters ผ่าน `core.PageRequest` และส่งผลลัพธ์มาให้เทมเพลตผ่าน `.Data` คืน `core.ErrPageNotFound` เพื่อแสดง HTTP 404
+- โมดูลลงทะเบียนฟอร์ม POST ผ่าน `Actions` ของ `core.PageModule` ได้ จากเทมเพลตอ้างพาธด้วย `{{.Actions.add}}` ตัวอย่าง todos ล้างแคชหลังบันทึกสำเร็จ
 - ใช้ `revalidate` กำหนดอายุแคชเป็นวินาที หลังหมดอายุ Kitsune ยังส่งหน้าจากแคชได้ในช่วง `stale` และสร้างหน้าใหม่เบื้องหลังหนึ่งครั้งต่อพาธ ตั้ง `revalidate` เป็น `0` เพื่อเรนเดอร์ทุกคำขอ
 - หน้าแคชต้องใช้ข้อมูลสาธารณะที่ไม่ขึ้นกับผู้เข้าชม loader อ่าน query parameters ได้เฉพาะหน้าที่เรนเดอร์ทุกคำขอ ส่วน cache key แยกตามพาธ
-- ใช้ `app.cache.revalidatePath("/docs/todos")` หรือ `app.cache.revalidateTag("todos")` หลังแก้ข้อมูล ผู้ดูแลเรียก `POST /api/admin/cache/revalidate` ด้วย `X-API-Key` และ JSON `{"path":"/docs/todos"}` หรือ `{"tag":"todos"}` ได้
+- ใช้ `Services.RevalidatePath("/docs/todos")` หรือ `Services.RevalidateTag("todos")` หลังแก้ข้อมูล ผู้ดูแลเรียก `POST /api/admin/cache/revalidate` ด้วย `X-API-Key` และ JSON `{"path":"/docs/todos"}` หรือ `{"tag":"todos"}` ได้
 
 คำตอบจากหน้าไฟล์ที่กำหนดแคชผ่าน `route.json` มี `ETag` และขอให้เบราว์เซอร์ตรวจสอบกับเซิร์ฟเวอร์ก่อนใช้ซ้ำ ตรวจสถานะทาง `X-Cache` ได้จากค่า `MISS`, `HIT` และ `STALE` แต่ละ process เก็บแคชได้ 256 พาธ โดยเก็บ HTML ที่มีขนาดไม่เกิน 512 KiB ต่อพาธ
 
