@@ -1,0 +1,9 @@
+{
+  "module": "catalog",
+  "cache": {
+    "revalidate": 60,
+    "stale": 30,
+    "tags": ["products"],
+    "query": ["category"]
+  }
+}

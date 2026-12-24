@@ -50,6 +50,17 @@ func TestAssetVersionsAndRanges(t *testing.T) {
 	if partial.Header().Get("Content-Encoding") != "" || partial.Body.String() != identity.Body.String()[:16] {
 		t.Fatal("range request did not return bytes from the identity representation")
 	}
+	head := request(t, handler, "HEAD", path, "", map[string]string{"Accept-Encoding": "br"}, 200)
+	if head.Body.Len() != 0 || head.Header().Get("Content-Length") != br.Header().Get("Content-Length") ||
+		head.Header().Get("ETag") != br.Header().Get("ETag") {
+		t.Fatal("HEAD did not use the same representation headers as GET")
+	}
+	disabled := request(t, handler, "GET", path, "", map[string]string{"Accept-Encoding": "gzip;q=0"}, 200)
+	if disabled.Header().Get("Content-Encoding") != "" || disabled.Body.String() != identity.Body.String() {
+		t.Fatal("response used an encoding the client disabled")
+	}
+	request(t, handler, "GET", path, "", map[string]string{"If-Match": "\"old\""}, 412)
+
 	stale := request(t, handler, "GET", "/public/style.css?v=old", "", nil, 200)
 	if strings.Contains(stale.Header().Get("Cache-Control"), "immutable") {
 		t.Fatal("old asset version was marked immutable")

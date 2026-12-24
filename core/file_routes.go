@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"net/url"
 	"path"
 	"regexp"
 	"slices"
@@ -74,6 +75,7 @@ type routeCacheConfig struct {
 	Revalidate int      `json:"revalidate"`
 	Stale      int      `json:"stale"`
 	Tags       []string `json:"tags"`
+	Query      []string `json:"query"`
 }
 
 var ErrPageNotFound = errors.New("page not found")
@@ -348,12 +350,37 @@ func readRouteConfig(source fs.FS, name string) (routeConfig, error) {
 	if len(c.Tags) > 16 || (c.Revalidate == 0 && (c.Stale > 0 || len(c.Tags) > 0)) {
 		return config, fmt.Errorf("%s: stale responses and up to 16 tags require a positive revalidate interval", name)
 	}
+	if len(c.Query) > 8 || (c.Revalidate == 0 && len(c.Query) > 0) {
+		return config, fmt.Errorf("%s: up to 8 cache query keys require a positive revalidate interval", name)
+	}
+	for i, key := range c.Query {
+		if len(key) > 64 || !routeFolder.MatchString(key) || slices.Contains(c.Query[:i], key) {
+			return config, fmt.Errorf("%s: invalid or duplicate cache query key %q", name, key)
+		}
+	}
 	for _, tag := range c.Tags {
 		if !cacheTag.MatchString(tag) {
 			return config, fmt.Errorf("%s: invalid cache tag %q", name, tag)
 		}
 	}
 	return config, nil
+}
+
+func (route routeTemplate) cachedQuery(r *http.Request) (url.Values, error) {
+	if route.config.Cache == nil || len(route.config.Cache.Query) == 0 || r.URL.RawQuery == "" {
+		return nil, nil
+	}
+	values, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil {
+		return nil, err
+	}
+	selected := make(url.Values, len(route.config.Cache.Query))
+	for _, name := range route.config.Cache.Query {
+		if values.Has(name) {
+			selected[name] = values[name]
+		}
+	}
+	return selected, nil
 }
 
 func (route routeTemplate) policy() cachePolicy {
@@ -594,7 +621,18 @@ func (app *application) registerFileRoutes(mux *http.ServeMux, routes []routeTem
 				return
 			}
 			if cacheable {
-				if err := app.serveCachedHTML(w, r, policy, func(ctx context.Context) ([]byte, error) {
+				query, err := route.cachedQuery(r)
+				if err != nil {
+					w.Header().Set("Cache-Control", "no-store")
+					route.site.writeError(w, r, http.StatusBadRequest, "Invalid query string")
+					return
+				}
+				data.Query = query
+				key := r.URL.EscapedPath()
+				if len(query) > 0 {
+					key += "?" + query.Encode()
+				}
+				if err := app.serveCachedHTML(w, r, key, policy, func(ctx context.Context) ([]byte, error) {
 					return route.render(ctx, data, module)
 				}); err != nil {
 					route.writeError(w, r, data, err)

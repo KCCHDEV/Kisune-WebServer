@@ -226,10 +226,15 @@ func (c *responseCache) remove(key string) bool {
 func (c *responseCache) revalidatePath(key string) int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.remove(key) {
-		return 1
+	removed := 0
+	// The response cache is bounded, so path invalidation can scan its variants.
+	prefix := key + "?"
+	for entry := range c.entries {
+		if (entry == key || strings.HasPrefix(entry, prefix)) && c.remove(entry) {
+			removed++
+		}
 	}
-	return 0
+	return removed
 }
 
 func (c *responseCache) revalidateTag(tag string) int {
@@ -265,13 +270,12 @@ func (app *application) cacheStats(w http.ResponseWriter, r *http.Request) {
 }
 
 func (app *application) cachedHTML(w http.ResponseWriter, r *http.Request, policy cachePolicy, render cacheRender) {
-	if err := app.serveCachedHTML(w, r, policy, render); err != nil {
+	if err := app.serveCachedHTML(w, r, r.URL.EscapedPath(), policy, render); err != nil {
 		app.writePageError(w, r, err)
 	}
 }
 
-func (app *application) serveCachedHTML(w http.ResponseWriter, r *http.Request, policy cachePolicy, render cacheRender) error {
-	key := r.URL.EscapedPath()
+func (app *application) serveCachedHTML(w http.ResponseWriter, r *http.Request, key string, policy cachePolicy, render cacheRender) error {
 	if len(key) > maxCacheKeyBytes {
 		w.Header().Set("Cache-Control", "no-store")
 		ctx, cancel := context.WithTimeout(r.Context(), pageRenderTimeout)
@@ -315,6 +319,7 @@ func hashETag(body []byte) string {
 type representation struct {
 	body     []byte
 	etag     string
+	length   string
 	encoding string
 }
 
@@ -331,7 +336,7 @@ func newHTTPContent(name string, data []byte) *httpContent {
 	}
 	content := &httpContent{
 		name: name, contentType: contentType,
-		identity: representation{body: data, etag: hashETag(data)},
+		identity: representation{body: data, etag: hashETag(data), length: strconv.Itoa(len(data))},
 	}
 	if len(data) >= 1024 && (strings.HasPrefix(contentType, "text/") || strings.Contains(contentType, "javascript") ||
 		contentType == "image/svg+xml" || strings.Contains(contentType, "application/json")) {
@@ -357,7 +362,7 @@ func compressRepresentation(original representation, encoding string) representa
 		return original
 	}
 	data := buffer.Bytes()
-	return representation{body: data, etag: hashETag(data), encoding: encoding}
+	return representation{body: data, etag: hashETag(data), length: strconv.Itoa(len(data)), encoding: encoding}
 }
 
 func (content *httpContent) serve(w http.ResponseWriter, r *http.Request) {
@@ -376,9 +381,23 @@ func (content *httpContent) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	if value.encoding != "" {
 		w.Header().Set("Content-Encoding", value.encoding)
-		w.Header().Set("Content-Length", strconv.Itoa(len(value.body)))
+		w.Header().Set("Content-Length", value.length)
 	}
 	w.Header().Set("ETag", value.etag)
+	// The full-body path can write the prepared bytes directly. ServeContent
+	// still handles ranges and request preconditions.
+	if (r.Method == http.MethodGet || r.Method == http.MethodHead) && r.Header.Get("Range") == "" &&
+		r.Header.Get("If-Match") == "" && r.Header.Get("If-Unmodified-Since") == "" &&
+		r.Header.Get("If-None-Match") == "" && r.Header.Get("If-Modified-Since") == "" {
+		if w.Header().Get("Content-Encoding") == "" {
+			w.Header().Set("Content-Length", value.length)
+		}
+		w.WriteHeader(http.StatusOK)
+		if r.Method == http.MethodGet && len(value.body) > 0 {
+			_, _ = w.Write(value.body)
+		}
+		return
+	}
 	http.ServeContent(w, r, content.name, time.Time{}, bytes.NewReader(value.body))
 }
 
@@ -414,7 +433,7 @@ func acceptedEncoding(header string) string {
 	if gzip < 0 {
 		gzip = wildcard
 	}
-	if gzip > br {
+	if gzip > 0 && gzip > br {
 		return "gzip"
 	}
 	if br > 0 {

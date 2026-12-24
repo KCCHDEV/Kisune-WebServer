@@ -30,6 +30,12 @@ func ExamplePages(name string) map[string]routeview.Page {
 				return docs.Todos(view.Data.([]exampledata.Todo), view.Actions)
 			},
 		},
+		"examples/products/catalog.templ": {
+			Title: "รายการสินค้า",
+			Render: func(view routeview.View) templ.Component {
+				return products.Catalog(view.Data.([]exampledata.Product), view.Query.Get("category"))
+			},
+		},
 		"examples/products/param_id.templ": {
 			TitleFor: func(view routeview.View) string { return view.Data.(exampledata.Product).Name },
 			Render:   func(view routeview.View) templ.Component { return products.Detail(view.Data.(exampledata.Product)) },

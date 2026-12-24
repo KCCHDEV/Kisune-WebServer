@@ -176,3 +176,53 @@ func TestPageActionsAndOnDemandRevalidation(t *testing.T) {
 		t.Fatalf("invalidating one tag affected an unrelated route: %q", got)
 	}
 }
+
+func TestQueryVariantsAndPathInvalidation(t *testing.T) {
+	app, handler := testApplication(t)
+	const catalog = "/examples/products/catalog"
+	const admin = "/api/admin/cache/revalidate"
+	headers := map[string]string{"X-API-Key": app.config.adminKey}
+	audio := catalog + "?category=SSD"
+	mouse := catalog + "?category=%E0%B9%80%E0%B8%A1%E0%B8%B2%E0%B8%AA%E0%B9%8C"
+	first := request(t, handler, "GET", audio+"&utm_source=first", "", nil, 200)
+	if first.Header().Get("X-Cache") != "MISS" || !strings.Contains(first.Body.String(), ">SSD ") {
+		t.Fatalf("unexpected initial variant: %v", first.Header())
+	}
+	tag := first.Header().Get("ETag")
+	hit := request(t, handler, "GET", catalog+"?utm_source=second&category=%53SD", "", map[string]string{"If-None-Match": tag}, 304)
+	if hit.Header().Get("X-Cache") != "HIT" {
+		t.Fatalf("equivalent queries missed cache: %v", hit.Header())
+	}
+	other := request(t, handler, "GET", mouse, "", nil, 200)
+	if other.Header().Get("X-Cache") != "MISS" || other.Header().Get("ETag") == tag ||
+		!strings.Contains(other.Body.String(), ">เมาส์ ") || strings.Contains(other.Body.String(), ">SSD ") {
+		t.Fatal("different query values shared a cache entry")
+	}
+	bad := request(t, handler, "GET", catalog+"?category=%ZZ", "", nil, 400)
+	if bad.Header().Get("X-Cache") != "" || bad.Header().Get("Cache-Control") != "no-store" {
+		t.Fatal("invalid query entered the response cache")
+	}
+	long := request(t, handler, "GET", catalog+"?category="+strings.Repeat("x", maxCacheKeyBytes), "", nil, 200)
+	if long.Header().Get("X-Cache") != "" || long.Header().Get("Cache-Control") != "no-store" {
+		t.Fatal("oversized query entered the response cache")
+	}
+	product := request(t, handler, "GET", "/examples/products/1", "", nil, 200)
+	cleared := request(t, handler, "POST", admin, `{"path":"/examples/products/catalog"}`, headers, 200)
+	if !strings.Contains(cleared.Body.String(), `"removed":2`) {
+		t.Fatalf("path did not invalidate both variants: %s", cleared.Body)
+	}
+	if hit := request(t, handler, "GET", "/examples/products/1", "", nil, 200); hit.Header().Get("X-Cache") != "HIT" || hit.Header().Get("ETag") != product.Header().Get("ETag") {
+		t.Fatal("path invalidation removed an unrelated product")
+	}
+	for _, variant := range []string{audio, mouse} {
+		if got := request(t, handler, "GET", variant, "", nil, 200).Header().Get("X-Cache"); got != "MISS" {
+			t.Fatalf("path invalidation left variant %q behind: %q", variant, got)
+		}
+	}
+	request(t, handler, "POST", admin, `{"tag":"products"}`, headers, 200)
+	for _, variant := range []string{audio, mouse} {
+		if got := request(t, handler, "GET", variant, "", nil, 200).Header().Get("X-Cache"); got != "MISS" {
+			t.Fatalf("tag invalidation left variant %q behind: %q", variant, got)
+		}
+	}
+}

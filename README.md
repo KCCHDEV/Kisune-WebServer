@@ -177,7 +177,9 @@ Kit ใช้ผลโหลดล่วงหน้ากับหน้า HTM
 - โมดูลรับ context กับ path parameters ผ่าน `core.PageRequest` และส่งผลลัพธ์มาให้เทมเพลตผ่าน `PageView.Data` คืน `core.ErrPageNotFound` เพื่อแสดง HTTP 404
 - โมดูลลงทะเบียนฟอร์ม POST ผ่าน `Actions` ของ `core.PageModule` ได้ ส่งพาธจาก `PageView.Actions["add"]` ให้ component ตัวอย่าง todos ล้างแคชหลังบันทึกสำเร็จ
 - ใช้ `revalidate` กำหนดอายุแคชเป็นวินาที หลังหมดอายุ Kitsune ยังส่งหน้าจากแคชได้ในช่วง `stale` และสร้างหน้าใหม่เบื้องหลังหนึ่งครั้งต่อพาธ ตั้ง `revalidate` เป็น `0` เพื่อเรนเดอร์ทุกคำขอ
-- หน้าแคชต้องใช้ข้อมูลสาธารณะที่ไม่ขึ้นกับผู้เข้าชม loader อ่าน query parameters ได้เฉพาะหน้าที่เรนเดอร์ทุกคำขอ ส่วน cache key แยกตามพาธ
+- ค่าเริ่มต้น แคชแยกตามพาธและไม่ส่ง query ให้ loader หากหน้าโหลดข้อมูลสาธารณะตามตัวกรอง ให้ระบุคีย์ใน `cache.query` เช่น `"query": ["category"]` ตัวอย่างอยู่ที่ `/examples/products/catalog?category=SSD`
+- ตั้ง `cache.query` ได้สูงสุด 8 คีย์เมื่อ `revalidate` เป็นค่าบวก ทั้ง loader และหน้าเว็บได้รับเฉพาะ query ที่ระบุ พารามิเตอร์อื่น เช่น `utm_source` ใช้แคชเดิม การสลับลำดับชื่อพารามิเตอร์ใช้แคชเดิม และค่าซ้ำรักษาลำดับเพื่อให้ `Query.Get` อ่านค่าแรกได้ตามปกติ
+- แคชหน้าเว็บใช้กับข้อมูลสาธารณะ การล้างแคชตามพาธจะล้างทุก query variant ของพาธนั้น ส่วนการล้างตาม tag ใช้กับทุก variant ที่มี tag ตรงกัน
 - ใช้ `Services.RevalidatePath("/docs/todos")` หรือ `Services.RevalidateTag("todos")` หลังแก้ข้อมูล ผู้ดูแลเรียก `POST /api/admin/cache/revalidate` ด้วย `X-API-Key` และ JSON `{"path":"/docs/todos"}` หรือ `{"tag":"todos"}` ได้
 
 คำตอบจากหน้าไฟล์ที่กำหนดแคชผ่าน `route.json` มี `ETag` และขอให้เบราว์เซอร์ตรวจสอบกับเซิร์ฟเวอร์ก่อนใช้ซ้ำ ตรวจสถานะทาง `X-Cache` ได้จากค่า `MISS`, `HIT` และ `STALE` แต่ละ process เก็บแคชได้ 256 พาธ โดยเก็บ HTML ที่มีขนาดไม่เกิน 512 KiB ต่อพาธ

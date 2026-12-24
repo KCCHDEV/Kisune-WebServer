@@ -12,6 +12,7 @@ type devRoute struct {
 	Source    string   `json:"source"`
 	Module    string   `json:"module,omitempty"`
 	Actions   []string `json:"actions,omitempty"`
+	Query     []string `json:"query,omitempty"`
 	Rendering string   `json:"rendering"`
 }
 
@@ -29,8 +30,13 @@ func registerDevRoutes(mux *http.ServeMux, routes []routeTemplate, modules map[s
 		case route.policy().fresh > 0:
 			rendering = "cached"
 		}
+		var query []string
+		if route.config.Cache != nil {
+			query = route.config.Cache.Query
+		}
 		index = append(index, devRoute{
-			Path: strings.TrimSuffix(route.pattern, "{$}"), Source: route.name,
+			Query: query,
+			Path:  strings.TrimSuffix(route.pattern, "{$}"), Source: route.name,
 			Module: route.config.Module, Actions: slices.Sorted(maps.Keys(modules[route.config.Module].Actions)),
 			Rendering: rendering,
 		})

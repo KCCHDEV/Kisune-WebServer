@@ -14,7 +14,7 @@
   function renderRoutes() {
     const needle = filter.value.trim().toLowerCase();
     const routes = routeIndex.filter((route) =>
-      [route.path, route.source, route.module, route.rendering]
+      [route.path, route.source, route.module, route.rendering, route.query?.join(" ")]
         .some((value) => value?.toLowerCase().includes(needle))
     );
     tbody.replaceChildren(...routes.map((route) => {
@@ -31,7 +31,8 @@
       row.insertCell().textContent = route.source;
       const module = [route.module, route.actions?.join(", ")].filter(Boolean);
       row.insertCell().textContent = module.join(" · ");
-      row.insertCell().textContent = route.rendering;
+      const rendering = [route.rendering, route.query?.join(", ")].filter(Boolean);
+      row.insertCell().textContent = rendering.join(" \u00b7 ");
       return row;
     }));
     routeStatus.textContent = `${routes.length} of ${routeIndex.length} routes`;
@@ -68,7 +69,7 @@
         }));
         requestStatus.textContent = requests.length ? "" : "Waiting for requests.";
       } catch {
-        requestStatus.textContent = "Request history unavailable. Retrying�";
+        requestStatus.textContent = "Request history unavailable. Retrying…";
       }
     }
     window.setTimeout(loadRequests, 1500);

@@ -275,6 +275,7 @@ func (app *application) pageModules() map[string]PageModule {
 			"add": app.createTodo, "remove": app.removeTodo,
 		}},
 		"product":    {Load: app.loadProduct},
+		"catalog":    {Load: app.loadCatalog},
 		"streamDemo": {Load: app.loadStreamDemo},
 	}
 	maps.Copy(modules, app.modules)
@@ -292,6 +293,16 @@ func (app *application) loadStreamDemo(ctx context.Context, _ PageRequest) (any,
 	var count int
 	err := app.db.reader.QueryRowContext(ctx, "SELECT count(*) FROM products").Scan(&count)
 	return count, err
+}
+
+func (app *application) loadCatalog(ctx context.Context, request PageRequest) (any, error) {
+	category := request.Query.Get("category")
+	if category == "" {
+		return queryList(ctx, app.db.reader, scanProduct,
+			"SELECT id,name,category,price FROM products ORDER BY id LIMIT 20")
+	}
+	return queryList(ctx, app.db.reader, scanProduct,
+		"SELECT id,name,category,price FROM products WHERE category = ? ORDER BY id LIMIT 20", category)
 }
 
 func (app *application) loadProduct(ctx context.Context, request PageRequest) (any, error) {
