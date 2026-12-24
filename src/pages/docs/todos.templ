@@ -1,9 +1,11 @@
 package docs
 
+import "github.com/KCCHDEV/Kisune-WebServer/internal/routeview"
 import "strconv"
 import "github.com/KCCHDEV/Kisune-WebServer/internal/exampledata"
 
-templ Todos(items []exampledata.Todo, actions map[string]string) {
+templ Todos(view routeview.View) {
+	{{ items, actions := view.Data.([]exampledata.Todo), view.Actions }}
 	<h1>Server actions</h1>
 	<form class="form" method="post" action={ actions["add"] } hx-post={ actions["add"] } hx-target="#todo-feedback">
 		<label>รายการใหม่ <input name="text" required maxlength="80"/></label>

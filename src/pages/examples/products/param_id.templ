@@ -1,9 +1,11 @@
 package products
 
+import "github.com/KCCHDEV/Kisune-WebServer/internal/routeview"
 import "strconv"
 import "github.com/KCCHDEV/Kisune-WebServer/internal/exampledata"
 
-templ Detail(item exampledata.Product) {
+templ Detail(view routeview.View) {
+	{{ item := view.Data.(exampledata.Product) }}
 	<h1>{ item.Name }</h1>
 	<dl>
 		<dt>หมวดหมู่</dt>

@@ -1,8 +1,10 @@
 package stream
 
+import "github.com/KCCHDEV/Kisune-WebServer/internal/routeview"
 import "strconv"
 
-templ Page(count int) {
+templ Page(view routeview.View) {
+	{{ count := view.Data.(int) }}
 	<div class="card">
 		<h2>สินค้าใน SQLite</h2>
 		<p>{ strconv.Itoa(count) } รายการ</p>

@@ -4,57 +4,29 @@ import (
 	"context"
 	"strconv"
 
-	"github.com/a-h/templ"
-
 	"github.com/KCCHDEV/Kisune-WebServer/internal/exampledata"
 	"github.com/KCCHDEV/Kisune-WebServer/internal/routeview"
-	"github.com/KCCHDEV/Kisune-WebServer/src/pages/docs"
-	"github.com/KCCHDEV/Kisune-WebServer/src/pages/examples/products"
-	"github.com/KCCHDEV/Kisune-WebServer/src/pages/examples/routing"
-	"github.com/KCCHDEV/Kisune-WebServer/src/pages/examples/routing/files"
-	"github.com/KCCHDEV/Kisune-WebServer/src/pages/examples/stream"
 )
 
-func ExamplePages(name string) map[string]routeview.Page {
-	return map[string]routeview.Page{
-		"index.templ": {Wide: true, Render: func(routeview.View) templ.Component { return Home(name) }},
-		"templ.templ": {Title: "Templ", Render: func(routeview.View) templ.Component { return TemplDemo() }},
-		"docs/page.templ": {
-			Title: "เอกสาร", Description: "เอกสาร Kitsune",
-			Render: func(view routeview.View) templ.Component { return docs.Index(view.Export) },
-		},
-		"docs/guides.templ":  {Title: "คู่มือ", Render: func(view routeview.View) templ.Component { return docs.Guide(view.Export) }},
-		"docs/layouts.templ": {Title: "Layouts", Render: func(routeview.View) templ.Component { return docs.Layouts() }},
-		"docs/loaders.templ": {Title: "Loaders", Render: func(routeview.View) templ.Component { return docs.Loaders() }},
-		"docs/routing.templ": {Title: "Routing", Render: func(routeview.View) templ.Component { return docs.Routing() }},
-		"docs/todos.templ": {
-			Title: "Server actions",
-			Render: func(view routeview.View) templ.Component {
-				return docs.Todos(view.Data.([]exampledata.Todo), view.Actions)
-			},
-		},
-		"examples/products/catalog.templ": {
-			Title: "รายการสินค้า",
-			Render: func(view routeview.View) templ.Component {
-				return products.Catalog(view.Data.([]exampledata.Product), view.Query.Get("category"))
-			},
-		},
+func ExamplePages() map[string]routeview.Page {
+	pages := GeneratedPages()
+	metadata := map[string]routeview.Page{
+		"index.templ":                     {Wide: true},
+		"templ.templ":                     {Title: "Templ"},
+		"docs/page.templ":                 {Title: "เอกสาร", Description: "เอกสาร Kitsune"},
+		"docs/guides.templ":               {Title: "คู่มือ"},
+		"docs/layouts.templ":              {Title: "Layouts"},
+		"docs/loaders.templ":              {Title: "Loaders"},
+		"docs/routing.templ":              {Title: "Routing"},
+		"docs/todos.templ":                {Title: "Server actions"},
+		"examples/products/catalog.templ": {Title: "รายการสินค้า"},
 		"examples/products/param_id.templ": {
 			TitleFor: func(view routeview.View) string { return view.Data.(exampledata.Product).Name },
-			Render:   func(view routeview.View) templ.Component { return products.Detail(view.Data.(exampledata.Product)) },
 		},
-		"examples/products/error.templ": {
-			Title: "โหลดสินค้าไม่สำเร็จ", Render: func(routeview.View) templ.Component { return products.Failure() },
-		},
-		"examples/products/not-found.templ": {
-			Title: "ไม่พบสินค้า", Render: func(routeview.View) templ.Component { return products.NotFound() },
-		},
-		"examples/stream/page.templ": {
-			Title: "จำนวนสินค้า", Render: func(view routeview.View) templ.Component { return stream.Page(view.Data.(int)) },
-		},
-		"examples/stream/loading.templ": {
-			Title: "จำนวนสินค้า", Render: func(routeview.View) templ.Component { return stream.Loading() },
-		},
+		"examples/products/error.templ":     {Title: "โหลดสินค้าไม่สำเร็จ"},
+		"examples/products/not-found.templ": {Title: "ไม่พบสินค้า"},
+		"examples/stream/page.templ":        {Title: "จำนวนสินค้า"},
+		"examples/stream/loading.templ":     {Title: "จำนวนสินค้า"},
 		"examples/routing/param_id.templ": {
 			Title: "Path parameter",
 			GenerateStaticParams: func(_ context.Context) ([]map[string]string, error) {
@@ -65,17 +37,14 @@ func ExamplePages(name string) map[string]routeview.Page {
 				}
 				return params, nil
 			},
-			Render: func(view routeview.View) templ.Component { return routing.PathParameter(view.Params["id"]) },
 		},
-		"examples/routing/files/catchall_path.templ": {
-			Title: "Wildcard route", Render: func(view routeview.View) templ.Component { return files.CatchAll(view.Params["path"]) },
-		},
+		"examples/routing/files/catchall_path.templ": {Title: "Wildcard route"},
 	}
-}
-
-func ExampleLayouts() map[string]routeview.Layout {
-	return map[string]routeview.Layout{
-		"docs/layout.templ":            func(_ routeview.View, content templ.Component) templ.Component { return docs.Layout(content) },
-		"examples/stream/layout.templ": func(_ routeview.View, content templ.Component) templ.Component { return stream.Layout(content) },
+	for filename, entry := range metadata {
+		if generated, exists := pages[filename]; exists {
+			entry.Render = generated.Render
+			pages[filename] = entry
+		}
 	}
+	return pages
 }

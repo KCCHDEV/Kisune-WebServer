@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/a-h/templ"
 	"starter.local/src/api"
 	"starter.local/src/pages"
 )
@@ -15,9 +14,7 @@ import (
 func TestStarterRoutes(t *testing.T) {
 	s, err := newSite(Project{
 		Name: "Starter", Files: os.DirFS(".."), RegisterAPI: api.Register,
-		Pages: map[string]TemplPage{
-			"index.templ": {Render: func(PageView) templ.Component { return pages.TemplDemo() }},
-		},
+		Pages: pages.GeneratedPages(), Layouts: pages.GeneratedLayouts(),
 	})
 	if err != nil {
 		t.Fatal(err)

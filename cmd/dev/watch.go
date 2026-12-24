@@ -31,7 +31,7 @@ func sourceSnapshot() (map[string]fileStamp, error) {
 			return nil
 		}
 		name := filepath.ToSlash(path)
-		if strings.HasSuffix(name, "_templ.go") || strings.HasSuffix(name, "_test.go") {
+		if name == "src/pages/routes_gen.go" || strings.HasSuffix(name, "_templ.go") || strings.HasSuffix(name, "_test.go") {
 			return nil
 		}
 		ext := filepath.Ext(name)

@@ -1,6 +1,9 @@
 package docs
 
-templ Guide(exported bool) {
+import "github.com/KCCHDEV/Kisune-WebServer/internal/routeview"
+
+templ Guide(view routeview.View) {
+	{{ exported := view.Export }}
 	<h1>คู่มือการใช้งาน</h1>
 	<ol>
 		<li>รัน <code>go run ./cmd/dev</code> จากไดเรกทอรีโปรเจกต์</li>

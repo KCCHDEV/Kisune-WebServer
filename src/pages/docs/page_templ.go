@@ -8,7 +8,9 @@ package docs
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
-func Index(exported bool) templ.Component {
+import "github.com/KCCHDEV/Kisune-WebServer/internal/routeview"
+
+func Index(view routeview.View) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -29,6 +31,7 @@ func Index(exported bool) templ.Component {
 			templ_7745c5c3_Var1 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
+		exported := view.Export
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1>เอกสาร Kitsune</h1><ul><li><a href=\"/docs/guides\">เริ่มใช้งาน</a></li><li><a href=\"/docs/routing\">Routing</a></li><li><a href=\"/docs/layouts\">Layouts</a></li><li><a href=\"/docs/loaders\">โหลดข้อมูลใน handler</a></li>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err

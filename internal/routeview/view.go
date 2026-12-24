@@ -15,6 +15,7 @@ type PageRequest struct {
 
 type View struct {
 	PageRequest
+	Project string
 	Data    any
 	Actions map[string]string
 	Content template.HTML

@@ -8,7 +8,9 @@ package docs
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
-func Guide(exported bool) templ.Component {
+import "github.com/KCCHDEV/Kisune-WebServer/internal/routeview"
+
+func Guide(view routeview.View) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -29,6 +31,7 @@ func Guide(exported bool) templ.Component {
 			templ_7745c5c3_Var1 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
+		exported := view.Export
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1>คู่มือการใช้งาน</h1><ol><li>รัน <code>go run ./cmd/dev</code> จากไดเรกทอรีโปรเจกต์</li><li>เปิด <a href=\"/\">หน้าแรก</a> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err

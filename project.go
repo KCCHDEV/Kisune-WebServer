@@ -13,6 +13,6 @@ const projectName = "Kitsune"
 func project(assets fs.FS) core.Project {
 	return core.Project{
 		Name: projectName, Examples: true, Files: assets, RegisterAPI: api.Register,
-		Pages: pages.ExamplePages(projectName), Layouts: pages.ExampleLayouts(),
+		Pages: pages.ExamplePages(), Layouts: pages.GeneratedLayouts(),
 	}
 }

@@ -103,7 +103,10 @@ func run(ctx context.Context, host, port string, poll time.Duration) error {
 					output := &buildLog{}
 					templates := maps.Clone(files)
 					maps.DeleteFunc(templates, func(name string, _ fileStamp) bool {
-						return !strings.HasSuffix(name, ".templ") && name != "go.mod" && name != "main.go"
+						return !strings.HasSuffix(name, ".templ") &&
+							!(strings.HasSuffix(name, ".html") && (strings.HasPrefix(name, "src/pages/") || strings.HasPrefix(name, "templates/routes/"))) &&
+							!strings.HasPrefix(name, "cmd/routes/") && !strings.HasPrefix(name, "internal/routegen/") &&
+							!strings.HasPrefix(name, "internal/routetree/") && name != "go.mod" && name != "main.go"
 					})
 					if !maps.Equal(templates, generated) {
 						if err = generateViews(ctx, output); err == nil {

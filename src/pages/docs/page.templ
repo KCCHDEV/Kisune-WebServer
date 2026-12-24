@@ -1,6 +1,9 @@
 package docs
 
-templ Index(exported bool) {
+import "github.com/KCCHDEV/Kisune-WebServer/internal/routeview"
+
+templ Index(view routeview.View) {
+	{{ exported := view.Export }}
 	<h1>เอกสาร Kitsune</h1>
 	<ul>
 		<li><a href="/docs/guides">เริ่มใช้งาน</a></li>

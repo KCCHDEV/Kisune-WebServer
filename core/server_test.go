@@ -243,7 +243,7 @@ const projectName = "Kitsune"
 
 var testSite = sync.OnceValue(func() *site {
 	s, err := newSite(Project{Name: projectName, Examples: true, Files: os.DirFS(".."), RegisterAPI: api.Register,
-		Pages: pages.ExamplePages(projectName), Layouts: pages.ExampleLayouts(),
+		Pages: pages.ExamplePages(), Layouts: pages.GeneratedLayouts(),
 	})
 	if err != nil {
 		panic(err)

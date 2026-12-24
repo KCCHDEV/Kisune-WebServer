@@ -3,7 +3,6 @@ package main
 import (
 	"io/fs"
 
-	"github.com/a-h/templ"
 	"starter.local/core"
 	"starter.local/src/api"
 	"starter.local/src/pages"
@@ -14,8 +13,6 @@ const projectName = "Kitsune"
 func project(assets fs.FS) core.Project {
 	return core.Project{
 		Name: projectName, Files: assets, RegisterAPI: api.Register,
-		Pages: map[string]core.TemplPage{
-			"index.templ": {Title: "Templ", Render: func(core.PageView) templ.Component { return pages.TemplDemo() }},
-		},
+		Pages: pages.GeneratedPages(), Layouts: pages.GeneratedLayouts(),
 	}
 }

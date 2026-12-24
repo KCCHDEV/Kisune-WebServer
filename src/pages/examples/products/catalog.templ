@@ -1,12 +1,14 @@
 package products
 
+import "github.com/KCCHDEV/Kisune-WebServer/internal/routeview"
 import (
 	"strconv"
 
 	"github.com/KCCHDEV/Kisune-WebServer/internal/exampledata"
 )
 
-templ Catalog(items []exampledata.Product, category string) {
+templ Catalog(view routeview.View) {
+	{{ items, category := view.Data.([]exampledata.Product), view.Query.Get("category") }}
 	<h1>รายการสินค้า</h1>
 	<form method="get" action="/examples/products/catalog">
 		<label>หมวดหมู่ <input name="category" value={ category }/></label>

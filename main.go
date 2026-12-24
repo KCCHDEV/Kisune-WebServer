@@ -14,6 +14,7 @@ import (
 //go:embed public templates src/pages src/components
 //go:generate go tool templ generate -path ./src
 //go:generate go tool templ generate -path ./core
+//go:generate go run ./cmd/routes
 var assets embed.FS
 
 func main() {

@@ -19,6 +19,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/KCCHDEV/Kisune-WebServer/internal/routetree"
 	"github.com/KCCHDEV/Kisune-WebServer/internal/routeview"
 	"github.com/a-h/templ"
 )
@@ -26,6 +27,7 @@ import (
 type routeTemplate struct {
 	site        *site
 	name        string
+	source      string
 	component   TemplPage
 	pattern     string
 	params      []string
@@ -80,9 +82,12 @@ type routeCacheConfig struct {
 }
 
 var ErrPageNotFound = errors.New("page not found")
-var parameter = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z_0-9]*$`)
-var routeFolder = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
 var cacheTag = regexp.MustCompile(`^[a-zA-Z0-9_:-]{1,64}$`)
+
+type pageTree struct {
+	fs.FS
+	root string
+}
 
 func (site *site) pageSources() ([]fs.FS, error) {
 	var trees []fs.FS
@@ -96,7 +101,7 @@ func (site *site) pageSources() ([]fs.FS, error) {
 		if err != nil {
 			return nil, err
 		}
-		trees = append(trees, tree)
+		trees = append(trees, pageTree{FS: tree, root: dir})
 	}
 	return trees, nil
 }
@@ -110,10 +115,21 @@ func (site *site) discoverRouteTrees(trees []fs.FS, funcs template.FuncMap) ([]r
 		}
 		all = append(all, routes...)
 	}
+	entries := make([]routetree.Entry, 0, len(all))
+	for _, route := range all {
+		entries = append(entries, routetree.Entry{Pattern: route.pattern, Source: route.source})
+	}
+	if err := routetree.Validate(entries); err != nil {
+		return nil, err
+	}
 	return all, nil
 }
 
 func (site *site) discoverRoutes(source fs.FS, funcs template.FuncMap) ([]routeTemplate, error) {
+	root := "src/pages"
+	if tree, ok := source.(pageTree); ok {
+		root = tree.root
+	}
 	var routes []routeTemplate
 	var visit func(dir, uri string, params []string, layouts []routeLayout, boundaries routeBoundaries, loading routeBoundary) error
 	visit = func(dir, uri string, params []string, layouts []routeLayout, boundaries routeBoundaries, loading routeBoundary) error {
@@ -163,11 +179,8 @@ func (site *site) discoverRoutes(source fs.FS, funcs template.FuncMap) ([]routeT
 			if err != nil {
 				return err
 			}
-			if pattern == "" {
-				pattern = "/{$}"
-			}
 			routes = append(routes, routeTemplate{
-				site: site, imageLookup: site.responsiveImage, name: filename, component: component, pattern: pattern, params: parameters, page: tmpl, layouts: layouts, config: config, boundaries: boundaries, loading: loading,
+				site: site, imageLookup: site.responsiveImage, name: filename, source: path.Join(root, filename), component: component, pattern: routetree.Index(pattern), params: parameters, page: tmpl, layouts: layouts, config: config, boundaries: boundaries, loading: loading,
 			})
 			return nil
 		}
@@ -180,61 +193,42 @@ func (site *site) discoverRoutes(source fs.FS, funcs template.FuncMap) ([]routeT
 		}
 		for _, entry := range entries {
 			name := entry.Name()
-			if strings.HasPrefix(name, "_") || strings.HasPrefix(name, ".") {
+			if routetree.Hidden(name) {
 				continue
 			}
-			isDirectory := entry.IsDir()
-			segmentName := name
-			if !isDirectory {
-				ext := path.Ext(name)
-				stem := strings.TrimSuffix(name, ext)
-				if (ext != ".html" && ext != ".templ") || (strings.Contains(stem, ".") && !strings.HasPrefix(stem, "[...")) {
+			if !entry.IsDir() {
+				kind, segment := routetree.File(name)
+				if kind != routetree.Page || name == "page.html" {
 					continue
 				}
-				switch stem {
-				case "layout", "loading", "error", "not-found":
-					continue
-				case "page":
-					if ext == ".html" {
-						continue
-					}
-					fallthrough
-				case "index":
+				if segment == "" {
 					if err := addPage(name, "route.json", uri, params); err != nil {
 						return err
 					}
 					continue
 				}
-				name, segmentName = stem, stem
-				if ext == ".templ" {
-					if param, ok := strings.CutPrefix(stem, "param_"); ok {
-						segmentName = "[" + param + "]"
-					} else if param, ok := strings.CutPrefix(stem, "catchall_"); ok {
-						segmentName = "[..." + param + "]"
-					}
+				pattern, param, err := routetree.Append(uri, segment, true)
+				if err != nil {
+					return fmt.Errorf("%s: %w", path.Join(root, dir, name), err)
 				}
+				childParams := params
+				if param != "" {
+					childParams = append(slices.Clone(params), param)
+				}
+				if err := addPage(name, strings.TrimSuffix(name, path.Ext(name))+".route.json", pattern, childParams); err != nil {
+					return err
+				}
+				continue
 			}
-			segment, param, err := routeSegment(segmentName)
+			pattern, param, err := routetree.Append(uri, name, false)
 			if err != nil {
-				return fmt.Errorf("%s: %w", path.Join(dir, name), err)
-			}
-			if segment != "" && strings.HasSuffix(uri, "...}") {
-				return fmt.Errorf("%s: a catch-all route must be the last URL segment", path.Join(dir, name))
+				return fmt.Errorf("%s: %w", path.Join(root, dir, name), err)
 			}
 			childParams := params
 			if param != "" {
 				childParams = append(slices.Clone(params), param)
 			}
-			if !isDirectory {
-				if segment == "" {
-					return fmt.Errorf("%s: route groups must be directories", path.Join(dir, entry.Name()))
-				}
-				if err := addPage(entry.Name(), name+".route.json", uri+segment, childParams); err != nil {
-					return err
-				}
-				continue
-			}
-			if err := visit(path.Join(dir, name), uri+segment, childParams, layouts, boundaries, loading); err != nil {
+			if err := visit(path.Join(dir, name), pattern, childParams, layouts, boundaries, loading); err != nil {
 				return err
 			}
 		}
@@ -242,26 +236,6 @@ func (site *site) discoverRoutes(source fs.FS, funcs template.FuncMap) ([]routeT
 	}
 	err := visit(".", "", nil, nil, routeBoundaries{}, routeBoundary{})
 	return routes, err
-}
-
-func routeSegment(name string) (segment, param string, err error) {
-	if strings.HasPrefix(name, "(") && strings.HasSuffix(name, ")") && routeFolder.MatchString(name[1:len(name)-1]) {
-		return "", "", nil
-	}
-	if strings.HasPrefix(name, "[") && strings.HasSuffix(name, "]") {
-		param, catchAll := strings.CutPrefix(name[1:len(name)-1], "...")
-		if parameter.MatchString(param) {
-			suffix := ""
-			if catchAll {
-				suffix = "..."
-			}
-			return "/{" + param + suffix + "}", param, nil
-		}
-	}
-	if routeFolder.MatchString(name) {
-		return "/" + name, "", nil
-	}
-	return "", "", errors.New("use a URL segment, (group), [param], or [...param]")
 }
 
 func readRouteTemplate(source fs.FS, name string, funcs template.FuncMap) (*template.Template, error) {
@@ -355,7 +329,7 @@ func readRouteConfig(source fs.FS, name string) (routeConfig, error) {
 		return config, fmt.Errorf("%s: up to 8 cache query keys require a positive revalidate interval", name)
 	}
 	for i, key := range c.Query {
-		if len(key) > 64 || !routeFolder.MatchString(key) || slices.Contains(c.Query[:i], key) {
+		if len(key) > 64 || !routetree.Name.MatchString(key) || slices.Contains(c.Query[:i], key) {
 			return config, fmt.Errorf("%s: invalid or duplicate cache query key %q", name, key)
 		}
 	}
@@ -398,7 +372,7 @@ func (route routeTemplate) policy() cachePolicy {
 }
 
 func (route routeTemplate) data(r *http.Request, module PageModule, cacheable bool) PageView {
-	var data PageView
+	data := PageView{Project: route.site.project.Name}
 	if len(route.params) > 0 {
 		data.Params = make(map[string]string, len(route.params))
 	}
@@ -453,6 +427,7 @@ func (route routeTemplate) renderPage(ctx context.Context, data PageView, module
 		}
 		data.Data = value
 	}
+	data.Project = route.site.project.Name
 	data.Status = http.StatusOK
 	view := routeBoundary{name: route.name, page: route.page, component: route.component, layouts: route.layouts}
 	return view.render(route.viewContext(ctx), data, "")
@@ -664,7 +639,7 @@ func (app *application) registerFileRoutes(mux *http.ServeMux, routes []routeTem
 			return fmt.Errorf("%s: %w", route.name, err)
 		}
 		for name, action := range module.Actions {
-			if !routeFolder.MatchString(name) || strings.HasSuffix(route.pattern, "...}") {
+			if !routetree.Name.MatchString(name) || strings.HasSuffix(route.pattern, "...}") {
 				return fmt.Errorf("%s: cannot register action %q for %s", route.name, name, route.pattern)
 			}
 			if err := registerFileHandler(mux, "POST "+actionPath(strings.TrimSuffix(route.pattern, "{$}"), name), action, chain); err != nil {

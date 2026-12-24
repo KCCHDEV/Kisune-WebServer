@@ -33,13 +33,14 @@ var sourceFiles = []string{
 	"core/benchmark_views.templ", "core/benchmark_views_templ.go", "internal/exampledata/data.go",
 	"internal/routeview/view.go", "internal/routeview/assets.go",
 	"core/ui/image.go", "core/ui/image.templ", "core/ui/image_templ.go", "src/api/hello.go", "internal/output/tree.go",
+	"cmd/routes/main.go", "internal/routegen/generate.go", "internal/routetree/tree.go",
 	"cmd/dev/main.go", "cmd/dev/watch.go", "cmd/dev/preview.go",
 	"cmd/dev/client.js", "cmd/dev/dashboard.js", "cmd/dev/dashboard.css",
 	"src/pages/templ.templ", "src/pages/templ_templ.go", "src/pages/templ.route.json",
 }
 
 var exampleSources = []string{
-	"project.go", "src/pages/example_routes.go",
+	"project.go", "src/pages/example_routes.go", "src/pages/routes_gen.go",
 	"core/export_test.go", "core/file_routes_test.go", "core/images_test.go", "core/performance_test.go",
 	"core/revalidation_test.go", "core/routing_test.go", "core/server_test.go", "core/store_benchmark_test.go",
 	"core/store_test.go", "core/streaming_test.go",
@@ -72,17 +73,6 @@ func projectFiles(source fs.FS, p project) (map[string][]byte, error) {
 	if err := mod.AddModuleStmt(p.module); err != nil {
 		return nil, err
 	}
-	// Templ's generator still needs x/mod through x/tools.
-	for _, dependency := range mod.Require {
-		if dependency.Mod.Path == "golang.org/x/mod" {
-			version := dependency.Mod.Version
-			if err := mod.DropRequire(dependency.Mod.Path); err != nil {
-				return nil, err
-			}
-			mod.AddNewRequire("golang.org/x/mod", version, true)
-			break
-		}
-	}
 	mod.Cleanup()
 	moduleFile, err = mod.Format()
 	if err != nil {
@@ -90,7 +80,7 @@ func projectFiles(source fs.FS, p project) (map[string][]byte, error) {
 	}
 	files := map[string][]byte{
 		"go.mod":    moduleFile,
-		"README.md": fmt.Appendf(nil, "# %s\n\nRun from this directory with Go 1.25 or newer.\n\n```sh\ngo run ./cmd/dev\ngo test ./...\ngo build .\n```\n\nWrite pages in `src/pages/*.templ` and reusable UI in `src/components`. Add page components to `Project.Pages` in `project.go`. The dev server compiles templates when you edit them, updates CSS in the browser, and shows build errors. Open `/_kitsune/dev/` for file routes and recent requests. Run `go generate .` before a standalone build after editing templates.\n\nSee the [Kitsune documentation](https://github.com/KCCHDEV/Kisune-WebServer) for page modules, actions, and caching.\n", p.name),
+		"README.md": fmt.Appendf(nil, "# %s\n\nRun from this directory with Go 1.25 or newer.\n\n```sh\ngo run ./cmd/dev\ngo test ./...\ngo build .\n```\n\nWrite pages in `src/pages/*.templ` and reusable UI in `src/components`. Pages and layouts register automatically from exported templ components. The dev server compiles templates when you edit them, updates CSS in the browser, and shows build errors. Open `/_kitsune/dev/` for file routes and recent requests. Run `go generate .` before a standalone build after editing templates.\n\nSee the [Kitsune documentation](https://github.com/KCCHDEV/Kisune-WebServer) for page modules, actions, and caching.\n", p.name),
 	}
 	sources := sourceFiles
 	if examples {
@@ -153,6 +143,11 @@ func projectFiles(source fs.FS, p project) (map[string][]byte, error) {
 			return nil, err
 		}
 		files["project.go"] = bytes.ReplaceAll(config, []byte("\"starter.local/"), []byte(destinationImport))
+		registry, err := starter.ReadFile("starter/routes_gen.go.txt")
+		if err != nil {
+			return nil, err
+		}
+		files["src/pages/routes_gen.go"] = bytes.ReplaceAll(registry, []byte("\"starter.local/"), []byte(destinationImport))
 		data, err := starter.ReadFile("starter/smoke.go.txt")
 		if err != nil {
 			return nil, err

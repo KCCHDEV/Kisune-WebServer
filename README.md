@@ -111,18 +111,27 @@ public/                 CSS, JavaScript, ฟอนต์ และรูปภ�
 | `src/pages/users/param_id.templ` | `/users/{id}` |
 | `src/pages/docs/catchall_slug.templ` | `/docs/{slug...}` |
 
-ใช้ `index.templ` หรือ `page.templ` สำหรับ URL ของโฟลเดอร์ ไฟล์ชื่ออื่นใช้ชื่อไฟล์เป็น URL ระบุ options ใน `route.json` สำหรับหน้าโฟลเดอร์ หรือเพิ่มไฟล์อย่าง `about.route.json` และ `param_id.route.json` ข้างหน้าแต่ละไฟล์ พาธใน `Project.Pages` เริ่มจาก `src/pages` เช่น `"about.templ"` หรือ `"users/param_id.templ"`
+ใช้ `index.templ` หรือ `page.templ` สำหรับ URL ของโฟลเดอร์ ไฟล์ชื่ออื่นใช้ชื่อไฟล์เป็น URL ระบุ options ใน `route.json` สำหรับหน้าโฟลเดอร์ หรือเพิ่มไฟล์อย่าง `about.route.json` และ `param_id.route.json` ข้างหน้าแต่ละไฟล์
 
-```go
-Pages: map[string]core.TemplPage{
-    "users/param_id.templ": {
-        Title: "User",
-        Render: func(view core.PageView) templ.Component {
-            return users.Profile(view.Params["id"])
-        },
-    },
-},
+### ลงทะเบียนหน้าและ layout อัตโนมัติ
+
+วางไฟล์ `.templ` ใต้ `src/pages` แล้วเพิ่ม templ component ที่ขึ้นต้นด้วยตัวพิมพ์ใหญ่หนึ่งตัวต่อไฟล์ เช่น
+
+```templ
+package pages
+
+templ About() {
+    <h1>เกี่ยวกับเรา</h1>
+}
 ```
+
+บันทึกเป็น `src/pages/about.templ` เพื่อเปิด `/about` ได้เลย เซิร์ฟเวอร์ dev สร้างทะเบียนใหม่เมื่อเพิ่ม แก้ หรือลบไฟล์ สำหรับ standalone build ให้รัน `go generate .` ก่อน `go build .` ทะเบียนอยู่ที่ `src/pages/routes_gen.go` และโปรเจกต์ที่สร้างใหม่เรียก `pages.GeneratedPages()` กับ `pages.GeneratedLayouts()` ให้แล้ว
+
+- หน้าและ `loading.templ`, `error.templ`, `not-found.templ` รับได้ทั้งแบบไม่มี argument หรือรับ `routeview.View` จาก `internal/routeview` ของ Go module โปรเจกต์
+- `layout.templ` รับ `templ.Component` หรือ `(routeview.View, templ.Component)` แล้วเรียก `@content` ตรงตำแหน่งแสดงหน้าลูก
+- ใช้ชื่อ Go package และโฟลเดอร์ที่ Go import ได้ เก็บ component ที่ต้องใช้ร่วมกันใน `src/components` หรือใช้ชื่อฟังก์ชันขึ้นต้นด้วยตัวพิมพ์เล็กสำหรับ helper ในไฟล์เดียวกัน
+- ปรับ metadata หรือ static params ผ่านค่าที่คืนจาก `GeneratedPages()` หากต้องใช้ทะเบียนที่เขียนเอง ให้ใส่ `// kitsune:manual` ก่อนบรรทัด `package` แล้วลงทะเบียนไฟล์ผ่าน `Project.Pages` หรือ `Project.Layouts` ตามเดิม
+- เมื่อ URL ซ้ำหรือทับกันแบบกำกวม ตัวสร้างจะแจ้ง path ของไฟล์ต้นทางทั้งสอง รวมถึง route จาก HTML เดิม
 
 ใช้ฟังก์ชัน Go, `if` และ `for` ใน `.templ` เพื่อสร้าง UI บนเซิร์ฟเวอร์ ส่งข้อมูลจาก loader ผ่าน `view.Data` เข้า component และเขียน JavaScript ใน `script` block เพื่อทำงานในเบราว์เซอร์ เปิด `/templ` เพื่อดูตัวอย่างตัวนับจาก `src/pages/templ.templ` กับ `src/components/counter.templ` ใช้ `Title` และ `Description` ใน `core.TemplPage` สำหรับ metadata
 
@@ -140,8 +149,8 @@ Kit ใช้ผลโหลดล่วงหน้ากับหน้า HTM
 
 ### Layout, loading และ error views
 
-- วาง `layout.templ` ในโฟลเดอร์หน้าแล้วลงทะเบียนใน `Project.Layouts` ระบบจะส่ง `PageView` และ `templ.Component` ซึ่งเป็นเนื้อหาของหน้าหรือ layout ชั้นถัดไป ใช้ `@content` เพื่อแสดงเนื้อหาตรงตำแหน่งที่ต้องการ
-- วาง `loading.templ`, `not-found.templ` และ `error.templ` ในโฟลเดอร์หน้า แล้วลงทะเบียนใน `Project.Pages` Kitsune ใช้เทมเพลตที่ใกล้หน้าที่สุดและครอบด้วย layout ของโฟลเดอร์นั้น
+- วาง `layout.templ` ในโฟลเดอร์หน้า ระบบจะส่ง `PageView` และ `templ.Component` ซึ่งเป็นเนื้อหาของหน้าหรือ layout ชั้นถัดไป ใช้ `@content` เพื่อแสดงเนื้อหาตรงตำแหน่งที่ต้องการ
+- วาง `loading.templ`, `not-found.templ` และ `error.templ` ในโฟลเดอร์หน้า Kitsune ใช้เทมเพลตที่ใกล้หน้าที่สุดและครอบด้วย layout ของโฟลเดอร์นั้น
 - `TitleFor` ใช้ตั้งชื่อหน้าจากข้อมูลใน loader เช่น ชื่อสินค้า ส่วน error view รับสถานะ HTTP ผ่าน `PageView.Status`
 - Kitsune ยังอ่านเทมเพลต HTML จากโปรเจกต์เดิมและพาธ `templates/routes` ได้
 
@@ -192,7 +201,7 @@ Kit ใช้ผลโหลดล่วงหน้ากับหน้า HTM
 {"module": "streamDemo", "stream": true}
 ```
 
-- วาง `loading.templ` ไว้ข้างหน้า หรือในโฟลเดอร์แม่ แล้วลงทะเบียนใน `Project.Pages` loading view ใช้ layout ของโฟลเดอร์ที่ประกาศและอ่าน `PageView.Params` กับ `PageView.Query` ได้ระหว่างรอ loader
+- วาง `loading.templ` ไว้ข้างหน้า หรือในโฟลเดอร์แม่ loading view ใช้ layout ของโฟลเดอร์ที่ประกาศและอ่าน `PageView.Params` กับ `PageView.Query` ได้ระหว่างรอ loader
 - เมื่อ loader เสร็จเร็ว Kitsune ส่งหน้าเต็มตามปกติ หากยังไม่เสร็จหลังประมาณ 40 ms จะส่ง HTML ส่วนแรกออกไปก่อน จากนั้นจึงส่งเนื้อหาจริงแทน loading
 - ใช้ `hx-boost="false"` กับลิงก์ที่ต้องการให้เบราว์เซอร์เปิดหน้าแบบ streaming คำขอ HEAD และการนำทางแบบ Kit ที่ใช้ `HX-Request` จะได้รับหน้าเต็มตามเดิม
 - หาก loader ล้มเหลวหลังเริ่มส่งหน้า Kitsune แสดง error boundary ใน HTML ส่วนท้ายและส่งสถานะสุดท้ายใน trailer `X-Kitsune-Stream-Status` ข้อผิดพลาดก่อนเริ่มส่งหน้ายังคงใช้ HTTP 404/500 ตามปกติ
