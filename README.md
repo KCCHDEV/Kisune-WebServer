@@ -64,22 +64,29 @@ Benchmark นี้วัด HTTP handler ใน process หลังอุ่�
 
 ### ภาพตามขนาดหน้าจอ
 
-วางภาพ JPEG, PNG หรือ WebP ใน `public` แล้วใช้ฟังก์ชัน `image` ในเทมเพลตเพื่อสร้าง `srcset` ที่พร้อมใช้ เหมาะกับภาพที่กำหนดขนาดแสดงผลได้จาก `sizes`
+วางภาพ JPEG, PNG หรือ WebP ใน `public/` แล้วเรียก `ui.Image` ในหน้าและ layout แบบ `.templ` คอมโพเนนต์เติมขนาดจริงและ `srcset` ให้เบราว์เซอร์เลือกภาพตามพื้นที่แสดงผล
 
-```html
-{{with image "images/shop.jpg" 320 640 960 1280}}
-  <img src="{{.Src}}" srcset="{{.Srcset}}" sizes="(max-width: 640px) 100vw, 640px"
-       width="{{.Width}}" height="{{.Height}}" alt="หน้าร้าน"
-       loading="lazy" style="max-width: 100%; height: auto">
-{{end}}
+```templ
+import "github.com/KCCHDEV/Kisune-WebServer/core/ui"
+
+templ Shop() {
+    @ui.Image(ui.ImageOptions{
+        Src: "images/shop.jpg",
+        Alt: "หน้าร้าน",
+        Sizes: "(max-width: 640px) 100vw, 640px",
+        Widths: []int{320, 640, 960, 1280},
+    })
+}
 ```
+
+`Src` เป็นพาธจาก `public/` หากสร้างโปรเจกต์ด้วย `cmd/create` ให้ใช้ import จาก Go module ของโปรเจกต์นั้น ภาพโหลดเมื่อเข้าใกล้ viewport โดยค่าเริ่มต้น ภาพหลักที่ต้องโหลดทันทีตั้ง `Priority: true` ได้ ส่วน `go run . export` สร้างไฟล์ภาพตามขนาดที่อ้างถึงและใช้ URL ของไฟล์ในผลลัพธ์
 
 - ความกว้างที่รองรับคือ 320, 480, 640, 768, 960, 1280, 1600 และ 1920 พิกเซล หากภาพต้นฉบับเล็กกว่า Kitsune จะใช้ขนาดจริง
 - เรียก `/_kitsune/image/images/shop.jpg?w=640` ได้โดยตรง และระบุ `f=jpeg` หรือ `f=png` เมื่อต้องการกำหนดฟอร์แมตผลลัพธ์ JPEG ใช้พื้นหลังขาวสำหรับภาพโปร่งใส ส่วน PNG คงความโปร่งใสไว้
 - แคชใน process เก็บได้ 48 ภาพที่แปลงแล้ว ภาพละไม่เกิน 2 MiB คำขอแรกสร้างภาพย่อ คำขอถัดไปใช้ไฟล์เดิมกับ `ETag` และ URL ที่มีเวอร์ชันใช้ browser cache ระยะยาว เมื่อคิวเต็มจะส่งไปยังไฟล์ต้นฉบับชั่วคราว
 - ใช้ภาพนิ่งจาก assets ของโปรเจกต์ที่มีขนาดไฟล์ไม่เกิน 12 MiB และความละเอียดไม่เกิน 20 ล้านพิกเซล ปรับทิศทางภาพให้ถูกต้องก่อนเพิ่มไฟล์ หากต้นฉบับอาศัย EXIF orientation
 
-ใช้ `go test ./core -run '^$' -bench BenchmarkImageVariant -benchmem` เพื่อวัดเวลา resize/encode เทียบกับการส่งภาพจากแคช
+ใช้ `go test ./core -run '^$' -bench BenchmarkImageVariant -benchmem` เพื่อวัดเวลา resize/encode เทียบกับการส่งภาพจากแคช และ `BenchmarkTemplateAssets` เพื่อวัดการเรียก URL ของไฟล์ที่ document ใช้
 
 ## โครงสร้างและ routing ตามชื่อไฟล์
 

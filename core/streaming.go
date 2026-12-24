@@ -72,7 +72,7 @@ func (route routeTemplate) serveStream(appCtx context.Context, w http.ResponseWr
 
 	loadingData := data
 	loadingData.Status = http.StatusOK
-	pending, err := route.loading.render(ctx, loadingData, "")
+	pending, err := route.loading.render(route.viewContext(ctx), loadingData, "")
 	if err != nil {
 		log.Printf("%s %s: rendering loading template: %v", r.Method, r.URL.Path, err)
 		route.waitForBuffered(ctx, w, r, data, results)

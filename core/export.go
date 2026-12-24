@@ -42,7 +42,8 @@ func (site *site) exportSite(ctx context.Context, target string) error {
 func (site *site) buildStaticSite(ctx context.Context, sources []fs.FS, public fs.FS, catalog func() staticCatalog) (map[string][]byte, int, error) {
 	files := make(map[string][]byte)
 	funcs := maps.Clone(site.templateFunctions)
-	funcs["image"] = exportedImage(ctx, catalog, files)
+	renderImage := exportedImage(ctx, catalog, files)
+	funcs["image"] = renderImage
 	document, err := parseViews(site.project.Files, funcs)
 	if err != nil {
 		return nil, 0, err
@@ -54,6 +55,7 @@ func (site *site) buildStaticSite(ctx context.Context, sources []fs.FS, public f
 	links := make([]staticLink, 0)
 	for _, route := range routes {
 		route.document = document
+		route.imageLookup = renderImage
 		paths, err := route.staticPaths()
 		if err != nil {
 			return nil, 0, err

@@ -117,3 +117,19 @@ func BenchmarkPublicResponses(b *testing.B) {
 		})
 	}
 }
+
+func BenchmarkTemplateAssets(b *testing.B) {
+	s := testSite()
+	names := [...]string{"style.css", "theme.js", "kit.js"}
+	for _, name := range names {
+		if !strings.Contains(s.assetURL(name), "?v=") {
+			b.Fatalf("asset %q has no version", name)
+		}
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		for _, name := range names {
+			_ = s.assetURL(name)
+		}
+	}
+}

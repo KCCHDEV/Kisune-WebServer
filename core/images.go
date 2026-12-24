@@ -17,6 +17,8 @@ import (
 
 	"golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
+
+	"github.com/KCCHDEV/Kisune-WebServer/internal/routeview"
 )
 
 const (
@@ -40,10 +42,7 @@ type imageInfo struct {
 	format        string
 }
 
-type imageProps struct {
-	Src, Srcset   string
-	Width, Height int
-}
+type imageProps = routeview.ImageSource
 
 type imageOptimizer struct {
 	ctx     context.Context

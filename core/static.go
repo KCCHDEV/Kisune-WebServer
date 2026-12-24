@@ -12,6 +12,7 @@ import (
 type staticAsset struct {
 	content *httpContent
 	version string
+	url     string
 	image   func() (imageInfo, error)
 }
 
@@ -50,7 +51,8 @@ func loadAssetCatalog(assets fs.FS) staticCatalog {
 
 func newStaticAsset(name string, body []byte) staticAsset {
 	content := newHTTPContent(name, body)
-	asset := staticAsset{content: content, version: content.identity.etag[1:17]}
+	version := content.identity.etag[1:17]
+	asset := staticAsset{content: content, version: version, url: assetURLPath("/public/", name) + "?v=" + version}
 	switch strings.ToLower(path.Ext(name)) {
 	case ".jpeg", ".jpg", ".png", ".webp":
 		asset.image = sync.OnceValues(func() (imageInfo, error) { return readImageInfo(body) })
@@ -60,7 +62,7 @@ func newStaticAsset(name string, body []byte) staticAsset {
 
 func (site *site) assetURL(name string) string {
 	if asset, ok := site.catalog().get(name); ok {
-		return assetURLPath("/public/", name) + "?v=" + asset.version
+		return asset.url
 	}
 	return assetURLPath("/public/", name)
 }
@@ -81,7 +83,8 @@ func (site *site) staticFile(w http.ResponseWriter, r *http.Request) {
 
 func serveVersionedAsset(w http.ResponseWriter, r *http.Request, content *httpContent, version string) {
 	maxAge := "public, max-age=300"
-	if r.URL.Query().Get("v") == version {
+	query := r.URL.RawQuery
+	if query == "v="+version || (query != "" && r.URL.Query().Get("v") == version) {
 		maxAge = "public, max-age=31536000, immutable"
 	}
 	w.Header().Set("Cache-Control", maxAge)

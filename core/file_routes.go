@@ -23,17 +23,18 @@ import (
 )
 
 type routeTemplate struct {
-	site       *site
-	name       string
-	component  TemplPage
-	pattern    string
-	params     []string
-	page       *template.Template
-	layouts    []routeLayout
-	config     routeConfig
-	boundaries routeBoundaries
-	document   *template.Template
-	loading    routeBoundary
+	site        *site
+	name        string
+	component   TemplPage
+	pattern     string
+	params      []string
+	page        *template.Template
+	layouts     []routeLayout
+	config      routeConfig
+	boundaries  routeBoundaries
+	document    *template.Template
+	loading     routeBoundary
+	imageLookup routeview.ImageLookup
 }
 
 type routeBoundary struct {
@@ -163,7 +164,7 @@ func (site *site) discoverRoutes(source fs.FS, funcs template.FuncMap) ([]routeT
 				pattern = "/{$}"
 			}
 			routes = append(routes, routeTemplate{
-				site: site, name: filename, component: component, pattern: pattern, params: parameters, page: tmpl, layouts: layouts, config: config, boundaries: boundaries, loading: loading,
+				site: site, imageLookup: site.responsiveImage, name: filename, component: component, pattern: pattern, params: parameters, page: tmpl, layouts: layouts, config: config, boundaries: boundaries, loading: loading,
 			})
 			return nil
 		}
@@ -400,6 +401,10 @@ func (route routeTemplate) render(ctx context.Context, data PageView, module Pag
 	return route.site.renderPageBytes(ctx, route.viewTemplates(), p)
 }
 
+func (route routeTemplate) viewContext(ctx context.Context) context.Context {
+	return routeview.WithImageLookup(ctx, route.imageLookup)
+}
+
 func (route routeTemplate) viewTemplates() *template.Template {
 	if route.document != nil {
 		return route.document
@@ -422,7 +427,7 @@ func (route routeTemplate) renderPage(ctx context.Context, data PageView, module
 	}
 	data.Status = http.StatusOK
 	view := routeBoundary{name: route.name, page: route.page, component: route.component, layouts: route.layouts}
-	return view.render(ctx, data, "")
+	return view.render(route.viewContext(ctx), data, "")
 }
 
 func (view routeBoundary) render(ctx context.Context, data PageView, title string) (result page, err error) {
@@ -514,7 +519,7 @@ func (route routeTemplate) errorPage(r *http.Request, data PageView, cause error
 	data.Status = status
 	for i := len(boundaries) - 1; i >= 0; i-- {
 		boundary := boundaries[i]
-		p, err := boundary.render(r.Context(), data, http.StatusText(status))
+		p, err := boundary.render(route.viewContext(r.Context()), data, http.StatusText(status))
 		if err != nil {
 			log.Printf("%s %s: error rendering %s: %v", r.Method, r.URL.Path, boundary.name, err)
 			continue

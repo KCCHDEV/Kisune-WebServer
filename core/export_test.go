@@ -4,12 +4,16 @@ import (
 	"bytes"
 	"context"
 	"image"
+	"io"
 	"io/fs"
 	"net/http/httptest"
 	"path"
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/KCCHDEV/Kisune-WebServer/core/ui"
+	"github.com/a-h/templ"
 )
 
 func TestPrerenderedFileRoutes(t *testing.T) {
@@ -134,4 +138,89 @@ func BenchmarkPrerender(b *testing.B) {
 			responses[req.URL.EscapedPath()].serve(httptest.NewRecorder(), req)
 		}
 	})
+}
+
+// A page and its layout must use the live optimizer when served and the
+// exported assets when rendered with the static exporter.
+func TestTemplImageInRuntimeAndExport(t *testing.T) {
+	const name = "images/shop.jpg"
+	asset := makeImageAsset(t, 800, 400, "jpeg")
+	s, err := newSite(Project{
+		Name: "Image test",
+		Files: fstest.MapFS{
+			"src/pages/index.templ":  {},
+			"src/pages/layout.templ": {},
+			"src/pages/route.json":   {Data: []byte(`{"prerender":true}`)},
+			"public/" + name:         {Data: asset.content.identity.body},
+		},
+		Pages: map[string]TemplPage{
+			"index.templ": {Render: func(PageView) templ.Component {
+				return ui.Image(ui.ImageOptions{
+					Src: name, Alt: `Shop & "counter"`, Sizes: "50vw", Widths: []int{320, 640},
+				})
+			}},
+		},
+		Layouts: map[string]TemplLayout{
+			"layout.templ": func(_ PageView, content templ.Component) templ.Component {
+				return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
+					hero := ui.Image(ui.ImageOptions{Src: name, Widths: []int{640}, Priority: true})
+					if err := hero.Render(ctx, w); err != nil {
+						return err
+					}
+					return content.Render(ctx, w)
+				})
+			},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := newApplication(t.Context(), s, nil, configuration{})
+	defer app.close()
+	handler, err := app.handler()
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := request(t, handler, "GET", "/", "", nil, 200).Body.String()
+	for _, want := range []string{
+		`sizes="100vw"`, `alt=""`, `loading="eager"`, `fetchpriority="high"`,
+		`sizes="50vw"`, `alt="Shop &amp; &#34;counter&#34;"`, `loading="lazy"`,
+		`width="800"`, `height="400"`, `?w=320&amp;v=`, " 320w", " 640w",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("image page missing %q: %s", want, page)
+		}
+	}
+	optimized := request(t, handler, "GET", imageURL(name, 320, asset.version), "", nil, 200)
+	cfg, format, err := image.DecodeConfig(bytes.NewReader(optimized.Body.Bytes()))
+	if err != nil || format != "jpeg" || cfg.Width != 320 || cfg.Height != 160 {
+		t.Fatalf("served variant width = %d, height = %d, format = %q, err = %v", cfg.Width, cfg.Height, format, err)
+	}
+
+	trees, err := s.pageSources()
+	if err != nil {
+		t.Fatal(err)
+	}
+	public, err := fs.Sub(s.project.Files, "public")
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, count, err := s.buildStaticSite(t.Context(), trees, public, s.catalog)
+	if err != nil || count != 1 {
+		t.Fatalf("exported %d pages: %v", count, err)
+	}
+	exported := string(files["index.html"])
+	for _, width := range []struct {
+		path   string
+		pixels int
+	}{{"320", 320}, {"640", 640}} {
+		file := path.Join("_kitsune/image", imageVersion+"-"+asset.version, width.path, name+".jpeg")
+		cfg, _, err := image.DecodeConfig(bytes.NewReader(files[file]))
+		if err != nil || cfg.Width != width.pixels || !strings.Contains(exported, "/"+file) {
+			t.Fatalf("exported variant %s missing or incorrect: %v", file, err)
+		}
+	}
+	if strings.Contains(exported, "?w=") {
+		t.Fatalf("exported page still depends on the live optimizer: %s", exported)
+	}
 }
