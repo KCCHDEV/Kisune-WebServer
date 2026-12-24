@@ -42,7 +42,7 @@ func Home(projectName string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</h1><p class=\"hero-lead\">เว็บเซิร์ฟเวอร์ Go สำหรับ HTML, JSON, SQLite และการสื่อสารแบบเรียลไทม์</p><div class=\"hero-cta\"><a class=\"btn btn-primary\" href=\"/docs\">เริ่มใช้งาน</a> <a class=\"btn btn-outline\" href=\"/examples\">ดูตัวอย่าง</a></div></div><div class=\"card hero-visual\"><h2>รันในเครื่อง</h2><pre><code>go run .</code></pre><p><a href=\"/healthz\" hx-boost=\"false\">ตรวจสถานะเซิร์ฟเวอร์</a></p></div></div></section>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</h1><p class=\"hero-lead\">เว็บเซิร์ฟเวอร์ Go สำหรับ HTML, JSON, SQLite และการสื่อสารแบบเรียลไทม์</p><div class=\"hero-cta\"><a class=\"btn btn-primary\" href=\"/docs\" preload=\"viewport\">เริ่มใช้งาน</a> <a class=\"btn btn-outline\" href=\"/examples\">ดูตัวอย่าง</a></div></div><div class=\"card hero-visual\"><h2>รันในเครื่อง</h2><pre><code>go run .</code></pre><p><a href=\"/healthz\" hx-boost=\"false\">ตรวจสถานะเซิร์ฟเวอร์</a></p></div></div></section>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

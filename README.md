@@ -128,6 +128,16 @@ Pages: map[string]core.TemplPage{
 
 เพิ่ม endpoint Go ใน `src/api` โดยลงทะเบียนกับ `http.ServeMux` ใน `api.Register`
 
+### โหลดหน้าล่วงหน้าจากลิงก์
+
+ในหน้า `.templ` ใส่ `preload="viewport"` ที่ลิงก์เพื่อเริ่มโหลดเมื่อมองเห็น ใช้ `preload="mouseover"` เพื่อโหลดตอนชี้ หรือ `preload` เพื่อโหลดตอนกดเมาส์ลง
+
+```templ
+<a href="/docs" preload="viewport">เอกสาร</a>
+```
+
+Kit ใช้ผลโหลดล่วงหน้ากับหน้า HTML ที่ประกาศ `Cache-Control: public` และยังอยู่ในช่วง `max-age` เท่านั้น โดยจำกัดงานล่วงหน้าไว้สองคำขอพร้อมกัน และเก็บหน้าละไม่เกิน 512 KiB เป็นเวลาไม่เกินห้าวินาที เมื่อมีการนำทางใหม่ Kit ยกเลิกคำขอนำทางก่อนหน้าที่ยังรออยู่
+
 ### Layout, loading และ error views
 
 - วาง `layout.templ` ในโฟลเดอร์หน้าแล้วลงทะเบียนใน `Project.Layouts` ระบบจะส่ง `PageView` และ `templ.Component` ซึ่งเป็นเนื้อหาของหน้าหรือ layout ชั้นถัดไป ใช้ `@content` เพื่อแสดงเนื้อหาตรงตำแหน่งที่ต้องการ
