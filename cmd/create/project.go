@@ -26,7 +26,7 @@ type project struct {
 var sourceFiles = []string{
 	".gitignore", "LICENSE", "go.sum", "main.go",
 	"core/api.go", "core/app.go", "core/benchmark.go", "core/cache.go", "core/dev_routes.go", "core/demos.go",
-	"core/export.go", "core/file_routes.go", "core/images.go", "core/metadata.go", "core/openapi.go", "core/pages.go",
+	"core/export.go", "core/file_routes.go", "core/images.go", "core/load_once.go", "core/metadata.go", "core/openapi.go", "core/pages.go",
 	"core/prerender.go", "core/project.go", "core/routing.go", "core/server.go", "core/static.go",
 	"core/store.go", "core/streaming.go", "core/document.templ", "core/document_templ.go",
 	"core/site_views.templ", "core/site_views_templ.go", "core/demo_views.templ", "core/demo_views_templ.go",
@@ -41,7 +41,7 @@ var sourceFiles = []string{
 
 var exampleSources = []string{
 	"project.go", "src/pages/example_routes.go", "src/pages/routes_gen.go",
-	"core/export_test.go", "core/file_routes_test.go", "core/images_test.go", "core/metadata_test.go", "core/performance_test.go",
+	"core/export_test.go", "core/file_routes_test.go", "core/images_test.go", "core/load_once_test.go", "core/metadata_test.go", "core/performance_test.go",
 	"core/revalidation_test.go", "core/routing_test.go", "core/server_test.go", "core/store_benchmark_test.go",
 	"core/store_test.go", "core/streaming_test.go",
 }

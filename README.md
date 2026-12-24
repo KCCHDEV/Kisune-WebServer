@@ -221,6 +221,27 @@ Kit ใช้ผลโหลดล่วงหน้ากับหน้า HTM
 
 คำตอบจากหน้าไฟล์ที่กำหนดแคชผ่าน `route.json` มี `ETag` และขอให้เบราว์เซอร์ตรวจสอบกับเซิร์ฟเวอร์ก่อนใช้ซ้ำ ตรวจสถานะทาง `X-Cache` ได้จากค่า `MISS`, `HIT` และ `STALE` แต่ละ process เก็บแคชได้ 256 พาธ โดยเก็บ HTML ที่มีขนาดไม่เกิน 512 KiB ต่อพาธ
 
+### อ่านข้อมูลซ้ำในรอบเรนเดอร์เดียว
+
+ถ้า loader และ component ต้องอ่านข้อมูลเดียวกัน ให้เรียก helper เดียวกันด้วย `ctx` จาก `PageModule.Load` หรือการเรนเดอร์ component ของหน้านั้น เช่น
+
+```go
+func productName(ctx context.Context, db *sql.DB, id int) (string, error) {
+    key := fmt.Sprintf("product:name:%d", id)
+    return core.LoadOnce(ctx, key, func(ctx context.Context) (string, error) {
+        var name string
+        err := db.QueryRowContext(ctx, "SELECT name FROM products WHERE id = ?", id).Scan(&name)
+        return name, err
+    })
+}
+```
+
+- เมื่อคีย์และชนิดผลลัพธ์ตรงกัน ผู้เรียกพร้อมกันจะรอการอ่านครั้งเดียว ผลสำเร็จใช้ซ้ำได้จนจบรอบเรนเดอร์ รวมถึงการเรนเดอร์เนื้อหาหลักแบบ streaming หากอ่านล้มเหลว ครั้งต่อไปลองใหม่ได้
+- ใส่ทุกค่าที่มีผลต่อข้อมูลในคีย์ เช่น ID ภาษา และสิทธิ์ผู้ใช้ ใช้ผลลัพธ์แบบอ่านอย่างเดียว ห้ามเรียกคีย์เดิมซ้อนใน callback ของตัวเอง
+- ใช้กับงานอ่านซ้ำเท่านั้น งานที่อ่านครั้งเดียวให้เรียกตรงเพื่อลด overhead เมื่อไม่มี context ของหน้าที่มี loader ระบบจะเรียก callback โดยตรง ทุกครั้งที่สร้าง HTML ใหม่จะเริ่มรอบใหม่ ส่วนการเก็บ HTML ข้ามคำขอยังเป็นไปตาม `cache` ของ route
+
+วัดเวลาและจำนวน SQL ด้วย `go test ./core -run '^$' -bench BenchmarkLoaderReads -benchtime=20000x -cpu=8 -count=3`
+
 ### Streaming SSR
 
 ให้หน้าแสดง layout และสถานะกำลังโหลดระหว่างรอข้อมูลโดยตั้ง `"stream": true` ใน `route.json` ของหน้าแบบไฟล์ที่ใช้ loader

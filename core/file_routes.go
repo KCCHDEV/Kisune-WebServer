@@ -431,6 +431,7 @@ func (route routeTemplate) renderPage(ctx context.Context, data PageView, module
 		}
 	}()
 	if module.Load != nil {
+		ctx = withReadScope(ctx)
 		value, err := module.Load(ctx, data.PageRequest)
 		if err != nil {
 			return page{}, err
