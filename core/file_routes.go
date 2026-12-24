@@ -169,6 +169,11 @@ func (site *site) discoverRoutes(source fs.FS, funcs template.FuncMap) ([]routeT
 				if component.Render == nil {
 					return fmt.Errorf("src/pages/%s: register its component in Project.Pages", filename)
 				}
+				var err error
+				component.Metadata, err = site.resolveMetadata(component.Metadata)
+				if err != nil {
+					return fmt.Errorf("%s: %w", path.Join(root, filename), err)
+				}
 			} else {
 				var err error
 				tmpl, err = readRouteTemplate(source, filename, funcs)
@@ -273,6 +278,10 @@ func (site *site) readBoundary(source fs.FS, dir, name string, layouts []routeLa
 		component := site.project.Pages[filename]
 		if component.Render == nil {
 			return routeBoundary{}, fmt.Errorf("src/pages/%s: register its component in Project.Pages", filename)
+		}
+		component.Metadata, err = site.resolveMetadata(component.Metadata)
+		if err != nil {
+			return routeBoundary{}, fmt.Errorf("src/pages/%s: %w", filename, err)
 		}
 		return routeBoundary{name: filename, component: component, layouts: layouts}, nil
 	}
@@ -431,10 +440,10 @@ func (route routeTemplate) renderPage(ctx context.Context, data PageView, module
 	data.Project = route.site.project.Name
 	data.Status = http.StatusOK
 	view := routeBoundary{name: route.name, page: route.page, component: route.component, layouts: route.layouts}
-	return view.render(route.viewContext(ctx), data, "")
+	return view.render(route.viewContext(ctx), route.site, data, "")
 }
 
-func (view routeBoundary) render(ctx context.Context, data PageView, title string) (result page, err error) {
+func (view routeBoundary) render(ctx context.Context, site *site, data PageView, title string) (result page, err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			err = fmt.Errorf("%s: render panic: %v", view.name, recovered)
@@ -446,12 +455,21 @@ func (view routeBoundary) render(ctx context.Context, data PageView, title strin
 		} else if view.component.Title != "" {
 			title = view.component.Title
 		}
+		metadata := view.component.Metadata
+		if generate := view.component.MetadataFor; generate != nil {
+			overrides, err := site.resolveMetadata(generate(data))
+			if err != nil {
+				return page{}, fmt.Errorf("%s: %w", view.name, err)
+			}
+			metadata = mergeMetadata(metadata, overrides)
+		}
 		var body bytes.Buffer
 		if err := view.component.Render(data).Render(ctx, &body); err != nil {
 			return page{}, err
 		}
 		p, err := wrapRoutePage(ctx, &body, view.layouts, &data, title)
 		p.Description = view.component.Description
+		p.Metadata = metadata
 		p.Wide = view.component.Wide
 		return p, err
 	}
@@ -523,7 +541,7 @@ func (route routeTemplate) errorPage(r *http.Request, data PageView, cause error
 	data.Status = status
 	for i := len(boundaries) - 1; i >= 0; i-- {
 		boundary := boundaries[i]
-		p, err := boundary.render(route.viewContext(r.Context()), data, http.StatusText(status))
+		p, err := boundary.render(route.viewContext(r.Context()), route.site, data, http.StatusText(status))
 		if err != nil {
 			log.Printf("%s %s: error rendering %s: %v", r.Method, r.URL.Path, boundary.name, err)
 			continue

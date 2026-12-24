@@ -138,6 +138,33 @@ templ About() {
 
 เพิ่ม endpoint Go ใน `src/api` โดยลงทะเบียนกับ `http.ServeMux` ใน `api.Register`
 
+### Metadata รายหน้า
+
+ใน `project.go` ปรับรายการที่ได้จาก `pages.GeneratedPages()` แล้วส่ง `registry` ให้ `core.Project.Pages` ตัวอย่างนี้ใช้หน้า `src/pages/docs/guides.templ`
+
+```go
+registry := pages.GeneratedPages()
+guide := registry["docs/guides.templ"]
+guide.Title = "คู่มือ"
+guide.Description = "คู่มือการพัฒนาเว็บด้วย Kitsune"
+guide.Metadata = core.Metadata{
+    Canonical: "/docs/guides",
+    Robots: "index, follow",
+    OpenGraph: &core.OpenGraph{
+        Title: "คู่มือ Kitsune",
+        Image: "/public/cover.png",
+        ImageAlt: "ปกคู่มือ Kitsune",
+    },
+}
+registry["docs/guides.templ"] = guide
+```
+
+ตั้ง `SiteURL` ใน `core.Project` เป็น origin เช่น `https://www.example.com` เพื่อให้ canonical, `og:url` และ `og:image` ที่ขึ้นต้นด้วย `/` ได้ URL เต็มทั้งตอนรันและ export หากเว้นไว้ ระบบจะคง path เดิมไว้ ใช้ URL เต็มแบบ HTTP หรือ HTTPS ได้โดยตรง
+
+เมื่อกำหนด `OpenGraph` ระบบใช้ชื่อและคำอธิบายของหน้าเป็นค่าเริ่มต้น ใช้ canonical เป็น `og:url` และใช้ `website` เป็น `og:type` ตั้ง `SiteName` ได้ด้วย หากต้องใช้ข้อมูลจาก loader หรือ params ให้กำหนด `MetadataFor func(core.PageView) core.Metadata` ค่าที่ส่งกลับจะทับ canonical และ robots เฉพาะช่องที่มีข้อความ ส่วน `OpenGraph` ที่ไม่ใช่ nil จะแทนที่ทั้งชุด
+
+SSR แบบรอข้อมูลและ static export ใส่ค่าครบใน `<head>` ส่วน streaming ส่ง `Metadata` ตั้งแต่ชุดแรก แล้วใช้ JavaScript อัปเดตค่าจาก `MetadataFor` เมื่อข้อมูลพร้อม ถ้าต้องการให้บอตที่ไม่รัน JavaScript เห็นค่าสุดท้าย ให้ตั้งค่าไว้ใน `Metadata` หรือปิด streaming สำหรับหน้านั้น
+
 ### โหลดหน้าล่วงหน้าจากลิงก์
 
 ในหน้า `.templ` ใส่ `preload="viewport"` ที่ลิงก์เพื่อเริ่มโหลดเมื่อมองเห็น ใช้ `preload="mouseover"` เพื่อโหลดตอนชี้ หรือ `preload` เพื่อโหลดตอนกดเมาส์ลง

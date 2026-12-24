@@ -72,13 +72,20 @@ func (route routeTemplate) serveStream(appCtx context.Context, w http.ResponseWr
 
 	loadingData := data
 	loadingData.Status = http.StatusOK
-	pending, err := route.loading.render(route.viewContext(ctx), loadingData, "")
+	pending, err := route.loading.render(route.viewContext(ctx), route.site, loadingData, "")
 	if err != nil {
 		log.Printf("%s %s: rendering loading template: %v", r.Method, r.URL.Path, err)
 		route.waitForBuffered(ctx, w, r, data, results)
 		return
 	}
 	templates := route.viewTemplates()
+	pending.Metadata = mergeMetadata(route.component.Metadata, pending.Metadata)
+	if route.component.Title != "" {
+		pending.Title = route.component.Title
+	}
+	if route.component.Description != "" {
+		pending.Description = route.component.Description
+	}
 	p := route.site.preparePage(pending)
 	loading := streamLoading(route.site.viewComponent(templates, p.View, p.Data))
 	if templates.Lookup("stream-loading") != nil {

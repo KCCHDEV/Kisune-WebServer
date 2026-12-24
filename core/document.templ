@@ -7,7 +7,7 @@ templ document(p page, asset func(string) string, content templ.Component) {
 			<meta charset="utf-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1"/>
 			<title>{ documentTitle(p) }</title>
-			<meta name="description" content={ p.Description }/>
+			@pageMetadata(p)
 			<link rel="stylesheet" href={ asset("style.css") }/>
 			<script src={ asset("theme.js") }></script>
 			<script src={ asset("kit.js") } defer></script>
@@ -54,6 +54,34 @@ templ document(p page, asset func(string) string, content templ.Component) {
 	</html>
 }
 
+templ pageMetadata(p page) {
+	<meta data-kitsune-page-meta name="description" content={ p.Description }/>
+	if p.Metadata.Canonical != "" {
+		<link data-kitsune-page-meta rel="canonical" href={ p.Metadata.Canonical }/>
+	}
+	if p.Metadata.Robots != "" {
+		<meta data-kitsune-page-meta name="robots" content={ p.Metadata.Robots }/>
+	}
+	if p.Metadata.OpenGraph != nil {
+		{{ graph := openGraphFor(p) }}
+		<meta data-kitsune-page-meta property="og:title" content={ graph.Title }/>
+		<meta data-kitsune-page-meta property="og:description" content={ graph.Description }/>
+		<meta data-kitsune-page-meta property="og:type" content={ graph.Type }/>
+		if graph.URL != "" {
+			<meta data-kitsune-page-meta property="og:url" content={ graph.URL }/>
+		}
+		if graph.Image != "" {
+			<meta data-kitsune-page-meta property="og:image" content={ graph.Image }/>
+			if graph.ImageAlt != "" {
+				<meta data-kitsune-page-meta property="og:image:alt" content={ graph.ImageAlt }/>
+			}
+		}
+		if graph.SiteName != "" {
+			<meta data-kitsune-page-meta property="og:site_name" content={ graph.SiteName }/>
+		}
+	}
+}
+
 templ streamLoading(content templ.Component) {
 	<div data-kitsune-stream-loading>
 		@content
@@ -62,6 +90,9 @@ templ streamLoading(content templ.Component) {
 
 templ streamContent(p page, content templ.Component, scriptURL string) {
 	<div data-kitsune-stream-result data-title={ documentTitle(p) } data-description={ p.Description }>
+		<template data-kitsune-stream-head>
+			@pageMetadata(p)
+		</template>
 		@content
 	</div>
 	<script src={ scriptURL } defer></script>

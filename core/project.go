@@ -5,6 +5,7 @@ import (
 	"html/template"
 	"io/fs"
 	"net/http"
+	"net/url"
 	"os"
 	"sync"
 
@@ -13,7 +14,9 @@ import (
 
 // Project connects application code and embedded assets to the runtime.
 type Project struct {
-	Name        string
+	Name string
+	// SiteURL is the public origin used to resolve root-relative metadata URLs.
+	SiteURL     string
 	Examples    bool
 	Files       fs.FS
 	RegisterAPI func(*http.ServeMux)
@@ -32,6 +35,7 @@ type Services struct {
 
 type site struct {
 	project            Project
+	siteURL            *url.URL
 	catalog            func() staticCatalog
 	templateFunctions  template.FuncMap
 	views              *template.Template
@@ -39,7 +43,11 @@ type site struct {
 }
 
 func newSite(project Project) (*site, error) {
-	s := &site{project: project}
+	siteURL, err := parseSiteURL(project.SiteURL)
+	if err != nil {
+		return nil, err
+	}
+	s := &site{project: project, siteURL: siteURL}
 	s.catalog = sync.OnceValue(func() staticCatalog { return loadAssetCatalog(project.Files) })
 	s.templateFunctions = template.FuncMap{"asset": s.assetURL, "image": s.responsiveImage}
 	views, err := parseViews(project.Files, s.templateFunctions)

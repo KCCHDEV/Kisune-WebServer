@@ -25,6 +25,7 @@ import (
 
 type page struct {
 	Title, Description, View string
+	Metadata                 Metadata
 	Project                  string
 	Data                     any
 	Wide                     bool

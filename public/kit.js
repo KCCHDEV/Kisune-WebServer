@@ -154,14 +154,23 @@
   function parse(html) {
     var tpl = doc.createElement('template')
     var title = null
+    var head = null
     if (/^\s*<!doctype|<html[\s>]/i.test(html.slice(0, 600))) {
       var d = new DOMParser().parseFromString(html, 'text/html')
       title = d.title
+      head = d.head
       tpl.content.append.apply(tpl.content, Array.prototype.slice.call(d.body.childNodes))
     } else {
       tpl.innerHTML = html
     }
-    return { content: tpl.content, title: title }
+    return { content: tpl.content, title: title, head: head }
+  }
+
+  function replaceMetadata(source) {
+    var selector = 'meta[data-kitsune-page-meta], link[data-kitsune-page-meta]'
+    var tags = source.querySelectorAll(selector)
+    doc.head.querySelectorAll(selector).forEach(function (node) { node.remove() })
+    tags.forEach(function (node) { doc.head.append(doc.importNode(node, true)) })
   }
 
   function swap(target, html, style, select) {
@@ -174,6 +183,7 @@
     }
     insert(target, content, (style || 'innerHTML').split(/\s+/)[0])
     if (parsed.title) doc.title = parsed.title
+    if (target === doc.body && parsed.head) replaceMetadata(parsed.head)
   }
 
   // ───────────── request ─────────────
@@ -730,7 +740,7 @@
 
   // ───────────── เริ่มทำงาน ─────────────
 
-  window.kit = { process: process, swap: swap, navigate: function (u) { return navigate(u, true) } }
+  window.kit = { process: process, swap: swap, replaceMetadata: replaceMetadata, navigate: function (u) { return navigate(u, true) } }
   history.replaceState({ kit: 1 }, '')
 
   function start() {

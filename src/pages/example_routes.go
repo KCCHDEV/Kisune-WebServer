@@ -11,10 +11,16 @@ import (
 func ExamplePages() map[string]routeview.Page {
 	pages := GeneratedPages()
 	metadata := map[string]routeview.Page{
-		"index.templ":                     {Wide: true},
-		"templ.templ":                     {Title: "Templ"},
-		"docs/page.templ":                 {Title: "เอกสาร", Description: "เอกสาร Kitsune"},
-		"docs/guides.templ":               {Title: "คู่มือ"},
+		"index.templ":     {Wide: true},
+		"templ.templ":     {Title: "Templ"},
+		"docs/page.templ": {Title: "เอกสาร", Description: "เอกสาร Kitsune"},
+		"docs/guides.templ": {
+			Title: "คู่มือ", Description: "คู่มือการพัฒนาเว็บด้วย Kitsune",
+			Metadata: routeview.Metadata{
+				Canonical: "/docs/guides", Robots: "index, follow",
+				OpenGraph: &routeview.OpenGraph{Title: "คู่มือ Kitsune"},
+			},
+		},
 		"docs/layouts.templ":              {Title: "Layouts"},
 		"docs/loaders.templ":              {Title: "Loaders"},
 		"docs/routing.templ":              {Title: "Routing"},
