@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-//go:embed client.js dashboard.js dashboard.css
+//go:embed client.js dashboard.js dashboard.css inspector.js inspector.css
 var devAssets embed.FS
 
 const maxBuildLog = 48 << 10
@@ -29,6 +29,7 @@ type devRequest struct {
 	Path      string `json:"path"`
 	Status    int    `json:"status"`
 	ElapsedMS int64  `json:"elapsedMs"`
+	Cache     string `json:"cache,omitempty"`
 }
 
 type buildLog struct {
@@ -91,11 +92,12 @@ type preview struct {
 	requests     [recentLimit]devRequest
 	requestCount int
 	requestNext  int
+	rebuild      chan struct{}
 }
 
 func newPreview(public *os.Root) *preview {
 	return &preview{
-		state: devState{Status: "starting", Files: []string{}}, changed: make(chan struct{}), public: public,
+		state: devState{Status: "starting", Files: []string{}}, changed: make(chan struct{}), public: public, rebuild: make(chan struct{}, 1),
 	}
 }
 
@@ -143,6 +145,11 @@ func (p *preview) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /_kitsune/dev/dashboard.js", localOnly(devAsset("dashboard.js", "text/javascript; charset=utf-8")))
 	mux.HandleFunc("GET /_kitsune/dev/dashboard.css", localOnly(devAsset("dashboard.css", "text/css; charset=utf-8")))
 	mux.HandleFunc("GET /_kitsune/dev/routes.json", localOnly(p.serve))
+	mux.HandleFunc("GET /_kitsune/dev/route.json", localOnly(p.serve))
+	mux.HandleFunc("GET /_kitsune/dev/inspector.js", localOnly(devAsset("inspector.js", "text/javascript; charset=utf-8")))
+	mux.HandleFunc("GET /_kitsune/dev/inspector.css", localOnly(devAsset("inspector.css", "text/css; charset=utf-8")))
+	protect := http.NewCrossOriginProtection()
+	mux.Handle("POST /_kitsune/dev/rebuild", protect.Handler(localOnly(p.requestBuild)))
 	mux.HandleFunc("GET /_kitsune/dev/requests.json", localOnly(p.recentRequests))
 	mux.HandleFunc("/_kitsune/dev/", http.NotFound)
 	mux.HandleFunc("GET /public/{asset...}", p.servePublic)
@@ -184,7 +191,7 @@ func (p *preview) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	if r.URL.Path == "/_kitsune/dev/routes.json" {
+	if strings.HasPrefix(r.URL.Path, "/_kitsune/dev/") {
 		proxy.ServeHTTP(w, r)
 		return
 	}
@@ -195,17 +202,17 @@ func (p *preview) serve(w http.ResponseWriter, r *http.Request) {
 func (p *preview) proxyTo(address *url.URL) *httputil.ReverseProxy {
 	proxy := httputil.NewSingleHostReverseProxy(address)
 	proxy.ModifyResponse = func(response *http.Response) error {
-		p.recordRequest(response.Request, response.StatusCode)
+		p.recordRequest(response.Request, response.StatusCode, response.Header.Get("X-Cache"))
 		return nil
 	}
 	proxy.ErrorHandler = func(w http.ResponseWriter, r *http.Request, _ error) {
-		p.recordRequest(r, http.StatusBadGateway)
+		p.recordRequest(r, http.StatusBadGateway, "")
 		http.Error(w, "Kitsune worker unavailable", http.StatusBadGateway)
 	}
 	return proxy
 }
 
-func (p *preview) recordRequest(r *http.Request, status int) {
+func (p *preview) recordRequest(r *http.Request, status int, cache string) {
 	started, ok := r.Context().Value(requestStartKey{}).(time.Time)
 	if !ok {
 		return
@@ -215,7 +222,7 @@ func (p *preview) recordRequest(r *http.Request, status int) {
 		path = path[:4096] + "..."
 	}
 	entry := devRequest{
-		Method: r.Method, Path: path, Status: status, ElapsedMS: time.Since(started).Milliseconds(),
+		Method: r.Method, Path: path, Status: status, ElapsedMS: time.Since(started).Milliseconds(), Cache: cache,
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -224,17 +231,33 @@ func (p *preview) recordRequest(r *http.Request, status int) {
 	p.requestCount = min(p.requestCount+1, recentLimit)
 }
 
-func (p *preview) recentRequests(w http.ResponseWriter, _ *http.Request) {
+func (p *preview) recentRequests(w http.ResponseWriter, r *http.Request) {
+	path := r.URL.Query().Get("path")
 	p.mu.RLock()
 	requests := make([]devRequest, 0, p.requestCount)
 	for i := 0; i < p.requestCount; i++ {
 		index := (p.requestNext + recentLimit - 1 - i) % recentLimit
-		requests = append(requests, p.requests[index])
+		entry := p.requests[index]
+		if path == "" || entry.Path == path || strings.HasPrefix(entry.Path, strings.TrimSuffix(path, "/")+"/_/") {
+			requests = append(requests, entry)
+		}
 	}
 	p.mu.RUnlock()
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	_ = json.NewEncoder(w).Encode(requests)
+}
+
+func (p *preview) requestBuild(w http.ResponseWriter, r *http.Request) {
+	if r.Header.Get("X-Kitsune-Dev") != "rebuild" {
+		http.Error(w, "Expected a dev rebuild request", http.StatusBadRequest)
+		return
+	}
+	select {
+	case p.rebuild <- struct{}{}:
+	default:
+	}
+	w.WriteHeader(http.StatusAccepted)
 }
 
 func (p *preview) servePublic(w http.ResponseWriter, r *http.Request) {

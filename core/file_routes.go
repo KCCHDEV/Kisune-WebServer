@@ -48,6 +48,7 @@ type routeBoundary struct {
 }
 
 type routeLayout struct {
+	name      string
 	legacy    *template.Template
 	component TemplLayout
 }
@@ -258,10 +259,10 @@ func (site *site) readLayout(source fs.FS, dir string, funcs template.FuncMap) (
 		if layout == nil {
 			return routeLayout{}, fmt.Errorf("src/pages/%s: register its component in Project.Layouts", filename)
 		}
-		return routeLayout{component: layout}, nil
+		return routeLayout{name: filename, component: layout}, nil
 	}
 	layout, err := readRouteTemplate(source, path.Join(dir, "layout.html"), funcs)
-	return routeLayout{legacy: layout}, err
+	return routeLayout{name: path.Join(dir, "layout.html"), legacy: layout}, err
 }
 
 func (site *site) readBoundary(source fs.FS, dir, name string, layouts []routeLayout, funcs template.FuncMap) (routeBoundary, error) {
@@ -535,7 +536,7 @@ func (route routeTemplate) errorPage(r *http.Request, data PageView, cause error
 	return page{}, status, false
 }
 
-func (app *application) fileRoutes(mux *http.ServeMux) error {
+func (app *application) fileRoutes(mux *http.ServeMux, rules RoutingRules) error {
 	trees, err := app.pageSources()
 	if err != nil {
 		return err
@@ -551,7 +552,7 @@ func (app *application) fileRoutes(mux *http.ServeMux) error {
 	if app.liveReloadRevision == "" {
 		return nil
 	}
-	return registerDevRoutes(mux, routes, modules)
+	return registerDevRoutes(mux, routes, modules, rules)
 }
 
 func (app *application) registerFileRoutes(mux *http.ServeMux, routes []routeTemplate, modules map[string]PageModule, middleware map[string]Middleware) error {

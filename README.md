@@ -47,6 +47,7 @@ go run ./cmd/dev
 - แก้ CSS ใน `public/` แล้วเบราว์เซอร์โหลด stylesheet ใหม่โดยเก็บค่าในฟอร์มและ JavaScript state ไว้ Dev server อ่าน CSS จากดิสก์โดยตรง
 - แก้ Go, `.templ`, route config หรือ asset อื่นเพื่อ rebuild แล้วรีโหลดหน้า ระบบรวมไฟล์ที่บันทึกใกล้กัน และรัน templ generation เฉพาะเมื่อเทมเพลตหรือตัวกำหนดการ generate เปลี่ยน
 - เมื่อ build ล้มเหลว หน้าปัจจุบันยังใช้ build ล่าสุดและแสดงข้อผิดพลาดในเบราว์เซอร์ เมื่อแก้แล้ว build สำเร็จ หน้าจะรีโหลดเอง
+- กด `Kitsune Dev` บนหน้าที่กำลังแก้เพื่อดู route, ไฟล์ต้นทาง, layouts, loader และคำขอล่าสุดของหน้านั้น แผงจะตาม URL เมื่อคลิกลิงก์ ปุ่ม `Refresh page` โหลด URL เดิม และ `Rebuild` สั่งให้ dev server สร้างแอปรอบใหม่
 - เปิด `/_kitsune/dev/` เพื่อดูเวลา build, ไฟล์ที่เปลี่ยน, รายการ file routes ที่ค้นหาได้, loader/actions และรูปแบบการเรนเดอร์ รวมถึง 60 คำขอล่าสุดผ่าน proxy พร้อมสถานะ HTTP และเวลาที่รอ response headers
 - Dashboard และรายละเอียด build diagnostics เปิดบน loopback เท่านั้น หากทดสอบผ่าน LAN ด้วย `-host 0.0.0.0` เบราว์เซอร์ยังรับอัปเดต CSS และรีโหลดหน้าได้
 

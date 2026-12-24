@@ -35,7 +35,7 @@ var sourceFiles = []string{
 	"core/ui/image.go", "core/ui/image.templ", "core/ui/image_templ.go", "src/api/hello.go", "internal/output/tree.go",
 	"cmd/routes/main.go", "internal/routegen/generate.go", "internal/routetree/tree.go",
 	"cmd/dev/main.go", "cmd/dev/watch.go", "cmd/dev/preview.go",
-	"cmd/dev/client.js", "cmd/dev/dashboard.js", "cmd/dev/dashboard.css",
+	"cmd/dev/client.js", "cmd/dev/dashboard.js", "cmd/dev/dashboard.css", "cmd/dev/inspector.js", "cmd/dev/inspector.css",
 	"src/pages/templ.templ", "src/pages/templ_templ.go", "src/pages/templ.route.json",
 }
 

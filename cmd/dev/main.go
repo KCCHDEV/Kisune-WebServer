@@ -79,6 +79,7 @@ func run(ctx context.Context, host, port string, poll time.Duration) error {
 	ticker := time.NewTicker(poll)
 	defer ticker.Stop()
 	buildNumber := 0
+	forceBuild := false
 	for {
 		files, err := sourceSnapshot()
 		if err != nil {
@@ -88,10 +89,12 @@ func run(ctx context.Context, host, port string, poll time.Duration) error {
 				pending = files
 				changedAt = time.Now()
 			}
-			if !maps.Equal(files, last) && (last == nil || time.Since(changedAt) >= 125*time.Millisecond) {
+			if forceBuild || (!maps.Equal(files, last) && (last == nil || time.Since(changedAt) >= 125*time.Millisecond)) {
+				forced := forceBuild
+				forceBuild = false
 				changes := changedFiles(last, files)
 				last = files
-				if running != nil && stylesOnly(changes, files) {
+				if !forced && running != nil && stylesOnly(changes, files) {
 					p.stylesChanged(changes)
 					log.Printf("CSS updated: %s", strings.Join(changes, ", "))
 				} else {
@@ -108,7 +111,7 @@ func run(ctx context.Context, host, port string, poll time.Duration) error {
 							!strings.HasPrefix(name, "cmd/routes/") && !strings.HasPrefix(name, "internal/routegen/") &&
 							!strings.HasPrefix(name, "internal/routetree/") && name != "go.mod" && name != "main.go"
 					})
-					if !maps.Equal(templates, generated) {
+					if forced || !maps.Equal(templates, generated) {
 						if err = generateViews(ctx, output); err == nil {
 							generated = templates
 						}
@@ -140,6 +143,8 @@ func run(ctx context.Context, host, port string, poll time.Duration) error {
 			return nil
 		case err := <-serverDone:
 			return err
+		case <-p.rebuild:
+			forceBuild = true
 		case <-ticker.C:
 		}
 	}

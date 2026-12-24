@@ -130,7 +130,11 @@ func (app *application) handler() (http.Handler, error) {
 		app.demoRoutes(mux)
 		app.benchRoutes(mux)
 	}
-	if err := app.fileRoutes(mux); err != nil {
+	rules, err := LoadRoutingRules(app.project.Files, "templates/routing.json")
+	if err != nil {
+		return nil, err
+	}
+	if err := app.fileRoutes(mux, rules); err != nil {
 		return nil, err
 	}
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
@@ -152,10 +156,6 @@ func (app *application) handler() (http.Handler, error) {
 	csrf.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		app.writeError(w, r, 403, "Cross-origin request blocked")
 	}))
-	rules, err := LoadRoutingRules(app.project.Files, "templates/routing.json")
-	if err != nil {
-		return nil, err
-	}
 	return app.wrapHTTP(mux, csrf, rules), nil
 }
 

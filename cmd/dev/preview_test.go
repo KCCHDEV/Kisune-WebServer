@@ -68,3 +68,38 @@ func TestPreviewServesLiveCSSAndRestrictsDiagnostics(t *testing.T) {
 		t.Fatalf("dev CSS did not come from disk: %s %q", response.Header(), response.Body)
 	}
 }
+
+func TestRebuildOnlyAcceptsLocalDevRequests(t *testing.T) {
+	p := newPreview(nil)
+	mux := http.NewServeMux()
+	p.routes(mux)
+	for _, test := range []struct {
+		origin, remote, command string
+		want                    int
+	}{
+		{"", "127.0.0.1:8000", "", 400},
+		{"https://example.com", "127.0.0.1:8000", "rebuild", 403},
+		{"", "192.0.2.1:8000", "rebuild", 404},
+		{"http://localhost:3000", "127.0.0.1:8000", "rebuild", 202},
+	} {
+		r := httptest.NewRequest(http.MethodPost, "http://localhost:3000/_kitsune/dev/rebuild", nil)
+		r.RemoteAddr = test.remote
+		r.Header.Set("Origin", test.origin)
+		r.Header.Set("X-Kitsune-Dev", test.command)
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		if w.Code != test.want {
+			t.Errorf("rebuild via %q and %q = %d, want %d", test.origin, test.remote, w.Code, test.want)
+		}
+		select {
+		case <-p.rebuild:
+			if test.want != 202 {
+				t.Fatal("denied request queued a build")
+			}
+		default:
+			if test.want == 202 {
+				t.Fatal("accepted request did not queue a build")
+			}
+		}
+	}
+}
