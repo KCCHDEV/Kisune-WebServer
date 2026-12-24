@@ -291,9 +291,12 @@ func (app *application) loadStreamDemo(ctx context.Context, _ PageRequest) (any,
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
-	var count int
-	err := app.db.reader.QueryRowContext(ctx, "SELECT count(*) FROM products").Scan(&count)
-	return count, err
+	policy := DataPolicy{TTL: 30 * time.Second, Tags: []string{"products"}}
+	return LoadCached(ctx, &app.dataCache, "products:count", policy, func(ctx context.Context) (int, error) {
+		var count int
+		err := app.db.reader.QueryRowContext(ctx, "SELECT count(*) FROM products").Scan(&count)
+		return count, err
+	})
 }
 
 func (app *application) loadCatalog(ctx context.Context, request PageRequest) (any, error) {
@@ -340,7 +343,7 @@ func (app *application) createTodo(w http.ResponseWriter, r *http.Request) {
 		app.internalError(w, r, err)
 		return
 	}
-	app.cache.revalidateTag("todos")
+	app.revalidateTag("todos")
 	redirect(w, r, "/docs/todos")
 }
 
@@ -354,6 +357,6 @@ func (app *application) removeTodo(w http.ResponseWriter, r *http.Request) {
 		app.internalError(w, r, err)
 		return
 	}
-	app.cache.revalidateTag("todos")
+	app.revalidateTag("todos")
 	redirect(w, r, "/docs/todos")
 }

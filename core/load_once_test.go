@@ -102,8 +102,10 @@ func BenchmarkLoaderReads(b *testing.B) {
 	}
 	defer db.Close()
 	for _, reads := range []int{1, 3} {
-		for _, mode := range []string{"direct", "shared"} {
+		for _, mode := range []string{"direct", "shared", "cached"} {
 			b.Run(fmt.Sprintf("%d/%s", reads, mode), func(b *testing.B) {
+				var cache DataCache
+				policy := DataPolicy{TTL: time.Minute, Tags: []string{"products"}}
 				var queries atomic.Int64
 				var mu sync.Mutex
 				var samples []time.Duration
@@ -125,6 +127,8 @@ func BenchmarkLoaderReads(b *testing.B) {
 							var err error
 							if mode == "shared" {
 								_, err = LoadOnce(ctx, "product:42", fetch)
+							} else if mode == "cached" {
+								_, err = LoadCached(ctx, &cache, "product:42", policy, fetch)
 							} else {
 								_, err = fetch(ctx)
 							}
@@ -144,7 +148,10 @@ func BenchmarkLoaderReads(b *testing.B) {
 					return
 				}
 				slices.Sort(samples)
-				b.ReportMetric(float64(samples[(len(samples)*95-1)/100].Nanoseconds())/1000, "us/p95")
+				// Fast hits can fall below the system timer's resolution.
+				if p95 := samples[(len(samples)*95-1)/100]; p95 > 0 {
+					b.ReportMetric(float64(p95.Nanoseconds())/1000, "us/p95")
+				}
 				b.ReportMetric(float64(queries.Load())/float64(b.N), "queries/op")
 			})
 		}

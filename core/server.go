@@ -94,6 +94,7 @@ type application struct {
 	clicks    atomic.Uint64
 	streams   atomic.Int64
 	cache     *responseCache
+	dataCache DataCache
 	images    *imageOptimizer
 	chat      chatRoom
 	benchSlot chan struct{}
@@ -110,7 +111,10 @@ func newApplication(ctx context.Context, site *site, db *database, cfg configura
 		benchSlot: make(chan struct{}, 1),
 	}
 	if site.project.Modules != nil {
-		app.modules = site.project.Modules(Services{Reader: db.reader, Writer: db.writer, RevalidatePath: app.cache.revalidatePath, RevalidateTag: app.cache.revalidateTag})
+		app.modules = site.project.Modules(Services{
+			Reader: db.reader, Writer: db.writer, DataCache: &app.dataCache,
+			RevalidatePath: app.cache.revalidatePath, RevalidateTag: app.revalidateTag,
+		})
 	}
 	return app
 }

@@ -28,6 +28,7 @@ type Project struct {
 
 // Services are available when configuring page loaders and actions.
 type Services struct {
+	DataCache      *DataCache
 	Reader, Writer *sql.DB
 	RevalidatePath func(string) int
 	RevalidateTag  func(string) int

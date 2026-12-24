@@ -52,7 +52,8 @@ func (app *application) apiRoutes(mux *http.ServeMux) {
 	}
 	mux.HandleFunc("GET /api/cache", app.cacheStats)
 	mux.HandleFunc("DELETE /api/admin/cache", app.requireAdmin(func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, 200, map[string]any{"ok": true, "removed": app.cache.clear()})
+		removed := app.dataCache.invalidate("") + app.cache.clear()
+		writeJSON(w, 200, map[string]any{"ok": true, "removed": removed})
 	}))
 	mux.HandleFunc("POST /api/admin/cache/revalidate", app.requireAdmin(app.revalidateCache))
 	mux.HandleFunc("GET /api/admin/stats", app.requireAdmin(app.adminStats))
@@ -88,7 +89,7 @@ func (app *application) revalidateCache(w http.ResponseWriter, r *http.Request) 
 			app.validationError(w, r, []validationIssue{{"tag", "รูปแบบแท็กไม่ถูกต้อง"}})
 			return
 		}
-		removed = app.cache.revalidateTag(input.Tag)
+		removed = app.revalidateTag(input.Tag)
 	}
 	writeJSON(w, 200, map[string]any{"ok": true, "removed": removed})
 }

@@ -242,6 +242,28 @@ func productName(ctx context.Context, db *sql.DB, id int) (string, error) {
 
 วัดเวลาและจำนวน SQL ด้วย `go test ./core -run '^$' -bench BenchmarkLoaderReads -benchtime=20000x -cpu=8 -count=3`
 
+### แคชข้อมูลข้ามคำขอ
+
+ใช้ `core.LoadCached` กับข้อมูลสาธารณะที่ใช้ซ้ำหลายคำขอ เช่น จำนวนสินค้า ส่ง `core.Services` ที่ได้รับจาก `Project.Modules` ให้ helper นี้
+
+```go
+func productCount(ctx context.Context, svc core.Services) (int, error) {
+    policy := core.DataPolicy{TTL: 30 * time.Second, Tags: []string{"products"}}
+    return core.LoadCached(ctx, svc.DataCache, "products:count", policy,
+        func(ctx context.Context) (int, error) {
+            var n int
+            err := svc.Reader.QueryRowContext(ctx, "SELECT count(*) FROM products").Scan(&n)
+            return n, err
+        })
+}
+```
+
+- แคชอยู่ในหน่วยความจำของแต่ละแอป สูงสุด 256 รายการแบบ LRU จำกัดจำนวนรายการอย่างเดียว จึงควรเก็บผลลัพธ์ขนาดเล็ก รีสตาร์ตแล้วข้อมูลหาย และแต่ละ process ต้องล้างแคชของตัวเอง
+- กำหนดคีย์ให้ครอบคลุมทุกตัวกรองที่เปลี่ยนผลลัพธ์ ใช้คีย์ ชนิดข้อมูล TTL และรายการแท็กเดียวกันเพื่ออ่านค่าร่วมกัน ห้ามแคชข้อมูลส่วนตัวหรือ session ค่าที่ได้ใช้ร่วมกันโดยตรง ให้คัดลอกก่อนแก้ไข slice, map หรือ pointer
+- อายุเริ่มเมื่ออ่านสำเร็จ เมื่อหมดอายุคำขอถัดไปจะอ่านใหม่ ตั้ง TTL เป็น 0 เพื่อข้ามแคช คำขอที่มาพร้อมกันรอผลเดียวกันโดยใช้ context ของผู้เริ่มอ่าน หากอ่านล้มเหลวหรือถูกยกเลิกจะไม่เก็บผล ห้ามเรียกคีย์เดิมซ้อนใน callback
+- หลังเขียนสำเร็จ เรียก `svc.RevalidateTag("products")` หรือส่ง `{"tag":"products"}` ไปที่ `POST /api/admin/cache/revalidate` เพื่อล้างทั้งข้อมูลและ HTML ที่ติดแท็กนี้ หากหน้าแคช HTML ด้วย ให้กำหนดแท็กเดียวกันใน `route.json` เพราะ HTML มีอายุของตัวเอง การล้างตาม path มีผลเฉพาะ HTML ส่วน `DELETE /api/admin/cache` ล้างทั้งสองชั้น
+- ลองเปิด `/examples/stream` สองครั้งภายใน 30 วินาที แล้วดู `data` ใน `GET /api/cache` ซึ่งแสดงจำนวนรายการที่เก็บอยู่ รวมถึงจำนวนครั้งที่พบข้อมูล อ่านใหม่ รอผล และนำรายการออกเมื่อเต็ม ตัวอย่างยังคงหน่วงเวลา 350 ms เพื่อสาธิต streaming
+
 ### Streaming SSR
 
 ให้หน้าแสดง layout และสถานะกำลังโหลดระหว่างรอข้อมูลโดยตั้ง `"stream": true` ใน `route.json` ของหน้าแบบไฟล์ที่ใช้ loader

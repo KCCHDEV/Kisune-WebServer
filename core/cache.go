@@ -263,6 +263,7 @@ func (app *application) cacheStats(w http.ResponseWriter, r *http.Request) {
 	size := len(app.cache.entries)
 	app.cache.mu.RUnlock()
 	stats := map[string]any{
+		"data": app.dataCache.stats(),
 		"size": size, "hits": app.cache.hits.Load(), "misses": app.cache.misses.Load(),
 		"stale": app.cache.staleHits.Load(), "refreshErrors": app.cache.refreshErrors.Load(),
 	}
