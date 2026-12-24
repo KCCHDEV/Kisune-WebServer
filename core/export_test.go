@@ -3,6 +3,7 @@ package core
 import (
 	"bytes"
 	"context"
+	"errors"
 	"image"
 	"io"
 	"io/fs"
@@ -85,6 +86,7 @@ func TestStaticExportIncludesResponsiveImages(t *testing.T) {
 func TestRejectInvalidPrerenderConfiguration(t *testing.T) {
 	for _, config := range []string{
 		`{"staticParams":[{"id":"42"}]}`,
+		`{"staticOnly":true}`,
 		`{"prerender":true,"module":"test","staticParams":[{"id":"42"}]}`,
 		`{"prerender":true,"cache":{"revalidate":5},"staticParams":[{"id":"42"}]}`,
 		`{"prerender":true,"staticParams":[{"id":"../other"}]}`,
@@ -97,7 +99,7 @@ func TestRejectInvalidPrerenderConfiguration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := routes[0].staticPaths(); err == nil {
+		if _, err := routes[0].staticPaths(t.Context()); err == nil {
 			t.Errorf("accepted invalid static configuration %s", config)
 		}
 	}
@@ -114,7 +116,7 @@ func BenchmarkPrerender(b *testing.B) {
 		b.Fatal(err)
 	}
 	route := routes[0]
-	paths, err := route.staticPaths()
+	paths, err := route.staticPaths(b.Context())
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -222,5 +224,94 @@ func TestTemplImageInRuntimeAndExport(t *testing.T) {
 	}
 	if strings.Contains(exported, "?w=") {
 		t.Fatalf("exported page still depends on the live optimizer: %s", exported)
+	}
+}
+
+func TestGeneratedStaticPathsServeAndExport(t *testing.T) {
+	calls := 0
+	s, err := newSite(Project{
+		Name: "Generated docs",
+		Files: fstest.MapFS{
+			"src/pages/docs/param_id.templ":      {},
+			"src/pages/docs/param_id.route.json": {Data: []byte(`{"prerender":true,"staticOnly":true}`)},
+			"public/style.css":                   {},
+		},
+		Pages: map[string]TemplPage{
+			"docs/param_id.templ": {
+				GenerateStaticParams: func(ctx context.Context) ([]map[string]string, error) {
+					calls++
+					return []map[string]string{{"id": "42"}, {"id": "manual page"}}, ctx.Err()
+				},
+				Render: func(view PageView) templ.Component {
+					return templ.Raw("generated " + templ.EscapeString(view.Params["id"]))
+				},
+			},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := newApplication(t.Context(), s, nil, configuration{})
+	defer app.close()
+	handler, err := app.handler()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, url := range []string{"/docs/42", "/docs/%34%32", "/docs/manual%20page"} {
+		response := request(t, handler, "GET", url, "", nil, 200)
+		if response.Header().Get("X-Cache") != "PRERENDERED" {
+			t.Fatalf("%s was not generated: %v", url, response.Header())
+		}
+	}
+	request(t, handler, "GET", "/docs/other", "", nil, 404)
+	if calls != 1 {
+		t.Fatalf("generator ran %d times while serving requests, want 1", calls)
+	}
+	sources, err := s.pageSources()
+	if err != nil {
+		t.Fatal(err)
+	}
+	public, err := fs.Sub(s.project.Files, "public")
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, count, err := s.buildStaticSite(t.Context(), sources, public, s.catalog)
+	if err != nil || count != 2 {
+		t.Fatalf("exported %d pages: %v", count, err)
+	}
+	if !strings.Contains(string(files["docs/manual page/index.html"]), "generated manual page") ||
+		!strings.Contains(string(files["index.html"]), `href="/docs/manual%20page"`) || calls != 2 {
+		t.Fatal("export did not generate and link the same static paths")
+	}
+}
+
+func TestRejectInvalidGeneratedStaticParams(t *testing.T) {
+	failure := errors.New("source unavailable")
+	for _, c := range []struct {
+		name   string
+		params []map[string]string
+		err    error
+		want   string
+	}{
+		{name: "failed source", err: failure, want: "source unavailable"},
+		{name: "empty set", want: "staticParams entries"},
+		{name: "invalid segment", params: []map[string]string{{"id": ".."}}, want: "invalid segment"},
+		{name: "duplicate", params: []map[string]string{{"id": "42"}, {"id": "42"}}, want: "duplicate"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			route := routeTemplate{
+				name: "param_id.templ", pattern: "/docs/{id}", params: []string{"id"},
+				config: routeConfig{Prerender: true},
+				component: TemplPage{
+					GenerateStaticParams: func(context.Context) ([]map[string]string, error) {
+						return c.params, c.err
+					},
+				},
+			}
+			_, err := route.staticPaths(t.Context())
+			if err == nil || !strings.Contains(err.Error(), c.want) || (c.err != nil && !errors.Is(err, c.err)) {
+				t.Fatalf("expected error %q, got %v", c.want, err)
+			}
+		})
 	}
 }

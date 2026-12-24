@@ -56,7 +56,7 @@ func (site *site) buildStaticSite(ctx context.Context, sources []fs.FS, public f
 	for _, route := range routes {
 		route.document = document
 		route.imageLookup = renderImage
-		paths, err := route.staticPaths()
+		paths, err := route.staticPaths(ctx)
 		if err != nil {
 			return nil, 0, err
 		}

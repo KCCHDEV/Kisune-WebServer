@@ -17,14 +17,17 @@ type staticPath struct {
 	params  map[string]string
 }
 
-func (route routeTemplate) staticPaths() ([]staticPath, error) {
+func (route routeTemplate) staticPaths(ctx context.Context) ([]staticPath, error) {
 	fail := func(message string) ([]staticPath, error) {
 		return nil, fmt.Errorf("%s: %s", route.name, message)
 	}
 	config := route.config
 	if !config.Prerender {
-		if len(config.StaticParams) != 0 {
-			return fail("staticParams requires prerender")
+		if len(config.StaticParams) != 0 || route.component.GenerateStaticParams != nil {
+			return fail("staticParams and GenerateStaticParams require prerender")
+		}
+		if config.StaticOnly {
+			return fail("staticOnly requires prerender")
 		}
 		return nil, nil
 	}
@@ -32,18 +35,35 @@ func (route routeTemplate) staticPaths() ([]staticPath, error) {
 		return fail("prerendered routes cannot use a module or a cache policy")
 	}
 	if len(route.params) == 0 {
-		if len(config.StaticParams) != 0 {
-			return fail("a literal path cannot use staticParams")
+		if len(config.StaticParams) != 0 || route.component.GenerateStaticParams != nil || config.StaticOnly {
+			return fail("staticParams, GenerateStaticParams and staticOnly require a parameterized path")
 		}
 		path := strings.TrimSuffix(route.pattern, "{$}")
 		return []staticPath{{path: path, escaped: path}}, nil
 	}
-	if len(config.StaticParams) == 0 || len(config.StaticParams) > maxPrerenderPages {
+	paramsList := config.StaticParams
+	if generate := route.component.GenerateStaticParams; generate != nil {
+		if config.StaticParams != nil {
+			return fail("choose staticParams or GenerateStaticParams")
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		generated, err := generate(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("%s: generate static params: %w", route.name, err)
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		paramsList = generated
+	}
+	if len(paramsList) == 0 || len(paramsList) > maxPrerenderPages {
 		return fail("a parameterized route requires 1–256 staticParams entries")
 	}
 	seen := make(map[string]bool)
-	paths := make([]staticPath, 0, len(config.StaticParams))
-	for _, params := range config.StaticParams {
+	paths := make([]staticPath, 0, len(paramsList))
+	for _, params := range paramsList {
 		path, err := route.resolveStaticPath(params)
 		if err != nil {
 			return fail(err.Error())

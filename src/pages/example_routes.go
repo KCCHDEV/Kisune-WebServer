@@ -1,6 +1,9 @@
 package pages
 
 import (
+	"context"
+	"strconv"
+
 	"github.com/a-h/templ"
 
 	"github.com/KCCHDEV/Kisune-WebServer/internal/exampledata"
@@ -53,7 +56,16 @@ func ExamplePages(name string) map[string]routeview.Page {
 			Title: "จำนวนสินค้า", Render: func(routeview.View) templ.Component { return stream.Loading() },
 		},
 		"examples/routing/param_id.templ": {
-			Title: "Path parameter", Render: func(view routeview.View) templ.Component { return routing.PathParameter(view.Params["id"]) },
+			Title: "Path parameter",
+			GenerateStaticParams: func(_ context.Context) ([]map[string]string, error) {
+				ids := []int{42, 64}
+				params := make([]map[string]string, 0, len(ids))
+				for _, id := range ids {
+					params = append(params, map[string]string{"id": strconv.Itoa(id)})
+				}
+				return params, nil
+			},
+			Render: func(view routeview.View) templ.Component { return routing.PathParameter(view.Params["id"]) },
 		},
 		"examples/routing/files/catchall_path.templ": {
 			Title: "Wildcard route", Render: func(view routeview.View) templ.Component { return files.CatchAll(view.Params["path"]) },

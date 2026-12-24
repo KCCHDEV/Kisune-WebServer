@@ -66,6 +66,7 @@ type routeConfig struct {
 	Module       string              `json:"module"`
 	Cache        *routeCacheConfig   `json:"cache"`
 	Prerender    bool                `json:"prerender"`
+	StaticOnly   bool                `json:"staticOnly"`
 	StaticParams []map[string]string `json:"staticParams"`
 	Stream       bool                `json:"stream"`
 	Middleware   []string            `json:"middleware"`
@@ -592,7 +593,7 @@ func (app *application) registerFileRoutes(mux *http.ServeMux, routes []routeTem
 		if route.config.Stream && (module.Load == nil || route.loading.name == "") {
 			return fmt.Errorf("%s: stream requires a loader and an inherited loading.templ or loading.html", route.name)
 		}
-		paths, err := route.staticPaths()
+		paths, err := route.staticPaths(app.ctx)
 		if err != nil {
 			return err
 		}
@@ -608,10 +609,22 @@ func (app *application) registerFileRoutes(mux *http.ServeMux, routes []routeTem
 		cacheable := policy.fresh > 0
 		handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if len(prerendered) != 0 {
-				if content := prerendered[r.URL.EscapedPath()]; content != nil {
+				key := r.URL.EscapedPath()
+				if r.URL.RawPath != "" {
+					if len(route.params) == 0 {
+						key = (&url.URL{Path: r.URL.Path}).EscapedPath()
+					} else if path, err := route.resolveStaticPath(route.data(r, module, true).Params); err == nil {
+						key = (&url.URL{Path: path}).EscapedPath()
+					}
+				}
+				if content := prerendered[key]; content != nil {
 					w.Header().Set("Cache-Control", "public, max-age=60")
 					w.Header().Set("X-Cache", "PRERENDERED")
 					content.serve(w, r)
+					return
+				}
+				if route.config.StaticOnly {
+					route.writeError(w, r, route.data(r, module, false), ErrPageNotFound)
 					return
 				}
 			}

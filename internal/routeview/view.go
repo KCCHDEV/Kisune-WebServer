@@ -1,6 +1,7 @@
 package routeview
 
 import (
+	"context"
 	"html/template"
 	"net/url"
 
@@ -26,6 +27,8 @@ type Page struct {
 	TitleFor           func(View) string
 	Wide               bool
 	Render             func(View) templ.Component
+	// GenerateStaticParams supplies route parameters at startup and static export.
+	GenerateStaticParams func(context.Context) ([]map[string]string, error)
 }
 
 type Layout func(View, templ.Component) templ.Component
