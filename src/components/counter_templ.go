@@ -12,12 +12,12 @@ import "strconv"
 
 func incrementClickCount(targetID string) templ.ComponentScript {
 	return templ.ComponentScript{
-		Name: `__templ_incrementClickCount_0056`,
-		Function: `function __templ_incrementClickCount_0056(targetID){const output = document.getElementById(targetID);
+		Name: `__templ_incrementClickCount_7683`,
+		Function: `function __templ_incrementClickCount_7683(targetID){const output = document.getElementById(targetID);
 	output.textContent = String(Number(output.textContent) + 1);
 }`,
-		Call:       templ.SafeScript(`__templ_incrementClickCount_0056`, targetID),
-		CallInline: templ.SafeScriptInline(`__templ_incrementClickCount_0056`, targetID),
+		Call:       templ.SafeScript(`__templ_incrementClickCount_7683`, targetID),
+		CallInline: templ.SafeScriptInline(`__templ_incrementClickCount_7683`, targetID),
 	}
 }
 

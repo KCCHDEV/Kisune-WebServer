@@ -32,7 +32,10 @@ templ document(p page, asset func(string) string, content templ.Component) {
 						</div>
 					}
 					<div class="nav-actions">
-						<button class="btn btn-ghost btn-sm" type="button" onclick="toggleTheme()">สลับธีม</button>
+						<button class="btn btn-ghost btn-sm theme-toggle" type="button" onclick="toggleTheme(event)" aria-label="สลับธีม">
+							<svg class="i-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 3.2A8.5 8.5 0 1 0 20.8 15 7 7 0 0 1 15 3.2z"/></svg>
+							<svg class="i-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.1 5.1l1.6 1.6M17.3 17.3l1.6 1.6M18.9 5.1l-1.6 1.6M6.7 17.3l-1.6 1.6"/></svg>
+						</button>
 					</div>
 				</div>
 			</nav>
@@ -41,12 +44,33 @@ templ document(p page, asset func(string) string, content templ.Component) {
 			</main>
 			<footer class="footer">
 				<div class="container footer-inner">
-					<a href="/">{ p.Project }</a>
+					<div class="footer-brand">
+						<a href="/">{ p.Project }</a>
+						<p>หน้า templ, JSON และ SQLite จากโปรเซสเดียว</p>
+					</div>
 					if !p.Export {
 						if p.Examples {
-							<a href="/about">เกี่ยวกับ</a>
+							<div class="footer-col">
+								<a href="/docs">เอกสาร</a>
+								<a href="/docs/guides">คู่มือ</a>
+								<a href="/examples">ตัวอย่าง</a>
+							</div>
+							<div class="footer-col">
+								<a href="/users">ผู้ใช้</a>
+								<a href="/benchmark">Benchmark</a>
+								<a href="/openapi">API</a>
+							</div>
+						} else {
+							<div class="footer-col">
+								<a href="/openapi">API</a>
+							</div>
 						}
-						<a href="/openapi">API</a>
+						<div class="footer-col">
+							if p.Examples {
+								<a href="/about">เกี่ยวกับ</a>
+							}
+							<a href="https://github.com/KCCHDEV/Kisune-WebServer" hx-boost="false">GitHub</a>
+						</div>
 					}
 				</div>
 			</footer>

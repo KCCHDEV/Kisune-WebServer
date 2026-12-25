@@ -11,7 +11,17 @@ import (
 func ExamplePages() map[string]routeview.Page {
 	pages := GeneratedPages()
 	metadata := map[string]routeview.Page{
-		"index.templ":     {Wide: true},
+		"index.templ": {
+			Title: "เว็บเซิร์ฟเวอร์ Go", Description: "Kitsune เสิร์ฟหน้า templ, JSON, SQLite และตัวอย่างที่รันได้จากโปรเซสเดียว",
+			Wide: true,
+			Metadata: routeview.Metadata{
+				Canonical: "/", Robots: "index, follow",
+				OpenGraph: &routeview.OpenGraph{
+					Title: "Kitsune เว็บเซิร์ฟเวอร์ Go",
+					Description: "เปิดตัวอย่างหน้า templ, streaming, แคช และ API จากเซิร์ฟเวอร์เดียว",
+				},
+			},
+		},
 		"templ.templ":     {Title: "Templ"},
 		"docs/page.templ": {Title: "เอกสาร", Description: "เอกสาร Kitsune"},
 		"docs/guides.templ": {
