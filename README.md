@@ -95,8 +95,17 @@ templ Shop() {
 
 ```text
 main.go                 เปิดเซิร์ฟเวอร์หรือ static export
-project.go              ผูกหน้าเว็บ, API, loaders และ middleware เข้ากับ runtime
-core/                   HTTP, routing, document.templ, caching และ SQLite
+project.go              ผูกหน้าเว็บ, API, loaders, jobs และ middleware เข้ากับ runtime
+core/config.go          อ่านค่าจาก environment
+core/http.go            header, CORS, request id, ข้อผิดพลาด
+core/server.go          วงจรแอป, health, metrics, admin key
+core/session.go         session cookie และตาราง go_sessions
+core/users.go           CRUD ผู้ใช้ตัวอย่าง
+core/examples.go        loader/action ของหน้าตัวอย่าง
+core/ratelimit.go       จำกัดคำขอต่อ IP
+core/jwt.go             JWT HS256
+core/jobs.go            คิวงาน SQLite และ cron
+core/                   routing, document.templ, caching, SQLite และระบบอื่น
 src/api/                JSON API ของโปรเจกต์
 src/pages/              หน้า .templ และ route.json
 src/components/         UI ที่ใช้ซ้ำ
@@ -199,6 +208,7 @@ Kit ใช้ผลโหลดล่วงหน้ากับหน้า HTM
 - Headers จับพาธต้นทางแบบตรงตัว หรือใช้ `/*` เพื่อรวมพาธนั้นกับพาธลูก
 - Redirect ใช้ 307 หรือ 308 เมื่อกำหนด `permanent` ส่วน rewrite เสิร์ฟจากเส้นทางปลายทางโดยคง URL เดิมในเบราว์เซอร์ ทั้งสองแบบใช้พาธภายในแบบตรงตัวและรักษา query ของคำขอ
 - ลงทะเบียน Go wrappers ใน `core.Project.Middleware` ใน `project.go` แล้วอ้างชื่อใน `route.json` เช่น `{"middleware":["requireAccount"]}` ระบบเรียกตามลำดับที่ระบุ ทั้งตอนเปิดหน้าและส่ง server action หน้าแบบนี้เรนเดอร์ทุกคำขอและใช้ `Cache-Control: no-store`
+- ชื่อ `login` มีในตัว: ถ้ายังไม่มี session `sid` จะตอบ 401 ทั้งหน้าและ action ใช้คู่กับ `{"middleware":["login"]}` ได้โดยไม่ต้องลงทะเบียนเอง
 
 ### โหลดข้อมูลและบันทึกข้อมูลจากหน้า
 
@@ -317,7 +327,7 @@ go run . export site
 | `/openapi`, `/openapi/json` | เอกสาร API และ OpenAPI JSON |
 | `/benchmark`, `/api/bench/*` | ทดสอบ HTTP และวัด handler ใน process |
 | `/healthz`, `/readyz` | ตรวจ process และความพร้อมของ SQLite |
-| `/api/admin/stats`, `/api/admin/system`, `/api/admin/cache`, `/api/admin/cache/revalidate` | อ่านข้อมูลเซิร์ฟเวอร์และล้างแคชด้วย `X-API-Key` |
+| `/api/admin/stats`, `/api/admin/system`, `/api/admin/jobs`, `/api/admin/cache`, `/api/admin/cache/revalidate` | อ่านข้อมูลเซิร์ฟเวอร์ คิวงาน และล้างแคชด้วย `X-API-Key` |
 
 ## การตั้งค่า
 
@@ -338,13 +348,41 @@ go run . export site
 | `CORS_ORIGINS` | ว่าง | Origin ที่อ่านคำตอบจาก `/api/*` ได้ คั่นด้วยจุลภาค |
 | `CORS_CREDENTIALS` | ปิด | ตั้งเป็น `1` เพื่ออนุญาต credentials สำหรับ CORS แบบระบุ origin |
 | `ALLOWED_ORIGINS` | ว่าง | Origin เพิ่มเติมที่ส่งคำขอเปลี่ยนข้อมูลได้ คั่นด้วยจุลภาค |
+| `RATE_LIMIT` | ปิด | จำกัดคำขอต่อ IP เช่น `120/60` = 120 ครั้งต่อ 60 วินาที ข้ามไฟล์ static, health และ `/api/bench/` |
+| `TRUST_PROXY` | ปิด | ตั้งเป็น `1` เมื่ออยู่หลังพร็อกซี เพื่ออ่าน IP จาก `X-Forwarded-For` |
+| `JOBS` | `1` | ตั้งเป็น `0` เพื่อไม่เริ่มคิวงานตอนเปิดเซิร์ฟเวอร์ |
 
-`/users` และ `/api/users` เป็นเส้นทาง CRUD สำหรับข้อมูลตัวอย่าง `/api/me` ใช้ทดลอง session โดยตั้งชื่อได้จากคำขอ ส่วนการเข้าสู่ระบบสาธิตอยู่ที่ `/examples/auth`
+ทุกคำตอบมี `X-Request-Id` ถ้าคำขอส่งค่านี้มาแล้ว ระบบใช้ค่าเดิมเมื่อยาวไม่เกิน 128 ตัวอักษร
+
+`/users` และ `/api/users` เป็นเส้นทาง CRUD สำหรับข้อมูลตัวอย่าง `/api/me` อ่าน ตั้ง และล้าง session ได้ในทุกโปรเจกต์ รวมชุด `blank` ส่วนการเข้าสู่ระบบสาธิตอยู่ที่ `/examples/auth`
+
+Loader อ่านผู้ใช้ปัจจุบันด้วย `core.Request(ctx)` แล้วเรียก `svc.Sessions.User(r)` ตั้งหรือล้าง session ด้วย `Login` และ `Logout` หน้าที่มีข้อมูลผู้ใช้ต้องไม่เปิดแคชร่วม และควรใส่ `"middleware":["login"]` ถ้าหน้านั้นห้ามคนที่ยังไม่เข้าสู่ระบบ
+
+### Rate limit, JWT และคิวงาน
+
+เปิด `RATE_LIMIT=120/60` เพื่อจำกัดคำขอต่อ IP ด้วยหน้าต่างเลื่อนโดยประมาณ คำขอที่เกินได้สถานะ 429 พร้อม `Retry-After`
+
+ลงทะเบียนงานเบื้องหลังจาก `project.go`:
+
+```go
+Jobs: func(q *core.JobQueue) {
+    q.Define("send-email", func(payload json.RawMessage, job core.JobInfo) error {
+        return nil
+    }, core.DefineOptions{MaxAttempts: 5})
+    _ = q.Cron("0 3 * * *", "nightly-cleanup", func(json.RawMessage, core.JobInfo) error {
+        return nil
+    }, core.DefineOptions{})
+},
+```
+
+`Jobs` ได้ `*core.JobQueue` ตอนสร้างแอป เซิร์ฟเวอร์เริ่มดึงงานเอง เว้นแต่ตั้ง `JOBS=0` งานใช้ตาราง `jobs` ใน SQLite เดียวกับแอป หลาย process แชร์คิวได้ และ cron ใช้ unique key ต่อนาทีจึงไม่ทำงานซ้ำ
+
+สร้างและตรวจ JWT แบบ HS256 ด้วย `core.SignJwt`, `core.VerifyJwt` และ `core.JwtGuard` อัลกอริทึมอื่นรวม `none` ถูกปฏิเสธ
 
 ## ฐานข้อมูลจากรุ่นก่อน
 
-ตั้ง `DB_FILE` ให้ชี้ไปยัง SQLite เดิมเพื่ออ่านข้อมูลในตาราง `users` และ `products` โปรแกรม Go จะสร้างตารางสำหรับ session และรายการ todos เพิ่มเมื่อเริ่มรัน Session เริ่มใหม่เมื่อสลับมาใช้ Go
+ตั้ง `DB_FILE` ให้ชี้ไปยัง SQLite เดิมเพื่ออ่านข้อมูลในตาราง `users` และ `products` โปรแกรม Go จะสร้างตารางสำหรับ session, todos และ jobs เพิ่มเมื่อเริ่มรัน Session เริ่มใหม่เมื่อสลับมาใช้ Go
 
 สำหรับฐานข้อมูลบนดิสก์ Kitsune ใช้ WAL และแยก reader pool ออกจาก writer หนึ่งการเชื่อมต่อ ผู้อ่านจะเห็นข้อมูลที่ commit แล้ว ส่วน SQLite แบบ in-memory ใช้การเชื่อมต่อเดียวกันทั้งอ่านและเขียน
 
-ชุดติดตั้งฟีเจอร์ `create/setup` และส่วนเสริม CMS, จัดการสมาชิก, คลังไฟล์, ฟอร์มติดต่อ, ระบบคิวงาน, load balancer และตัวสร้างวิดีโออยู่ในประวัติ Git ของรุ่นก่อน
+คิวงานกลับมาแล้วใน `core/jobs.go` ส่วนชุดติดตั้งฟีเจอร์ `create/setup` และส่วนเสริม CMS, จัดการสมาชิก, คลังไฟล์, ฟอร์มติดต่อ, load balancer และตัวสร้างวิดีโอยังอยู่ในประวัติ Git ของรุ่นก่อน

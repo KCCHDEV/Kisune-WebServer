@@ -2,6 +2,7 @@
 *.sqlite-*
 .env
 dist
+node_modules
 /Kisune-WebServer
 /Kisune-WebServer.exe
 /Kitsune.exe

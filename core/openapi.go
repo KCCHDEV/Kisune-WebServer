@@ -23,6 +23,7 @@ func (site *site) openAPI(w http.ResponseWriter, r *http.Request) {
 		{"get", "/api/cache", "สถิติ cache", "200", nil},
 		{"get", "/api/admin/stats", "สถิติผู้ใช้และเซิร์ฟเวอร์", "200", []string{"401"}},
 		{"get", "/api/admin/system", "ข้อมูลเซิร์ฟเวอร์", "200", []string{"401"}},
+		{"get", "/api/admin/jobs", "คิวงานและ cron", "200", []string{"401"}},
 		{"delete", "/api/admin/cache", "ล้าง cache", "200", []string{"401"}},
 		{"post", "/api/admin/cache/revalidate", "ล้าง cache ตามพาธหรือแท็ก", "200", []string{"400", "401", "413", "422"}},
 		{"get", "/api/bench/text", "ข้อความตัวอย่าง", "200", nil},
@@ -33,7 +34,7 @@ func (site *site) openAPI(w http.ResponseWriter, r *http.Request) {
 		{"get", "/api/bench/info", "ข้อมูลเครื่องที่รัน Go", "200", nil},
 		{"get", "/api/bench/inprocess", "ทดสอบใน process", "200", []string{"422", "429"}},
 	} {
-		if !site.project.Examples && endpoint.path != "/api/hello" && endpoint.path != "/api/cache" && !strings.HasPrefix(endpoint.path, "/api/admin/") {
+		if !site.project.Examples && endpoint.path != "/api/hello" && endpoint.path != "/api/me" && endpoint.path != "/api/cache" && !strings.HasPrefix(endpoint.path, "/api/admin/") {
 			continue
 		}
 		responses := object{}

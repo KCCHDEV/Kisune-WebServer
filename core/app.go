@@ -9,7 +9,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"strconv"
 	"time"
 )
 
@@ -43,6 +42,9 @@ func (site *site) run(ctx context.Context) error {
 	defer stop()
 	app := newApplication(ctx, site, db, config)
 	defer app.close()
+	if config.jobs && app.jobs != nil {
+		app.jobs.Start()
+	}
 	handler, err := app.handler()
 	if err != nil {
 		return err
@@ -86,19 +88,4 @@ func (site *site) run(ctx context.Context) error {
 		}
 		return nil
 	}
-}
-
-func env(name, fallback string) string {
-	if value := os.Getenv(name); value != "" {
-		return value
-	}
-	return fallback
-}
-
-func positiveInt(name string, fallback, max int) (int, error) {
-	value, err := strconv.Atoi(env(name, strconv.Itoa(fallback)))
-	if err != nil || value < 1 || value > max {
-		return 0, errors.New(name + " is out of range")
-	}
-	return value, nil
 }

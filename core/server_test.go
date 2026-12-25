@@ -77,6 +77,11 @@ func TestRoutes(t *testing.T) {
 	request(t, handler, "GET", "/api/missing", "", nil, 404)
 	request(t, handler, "GET", "/api/admin/stats", "", nil, 401)
 	request(t, handler, "GET", "/api/admin/stats", "", map[string]string{"X-API-Key": "test-key"}, 200)
+	hello := request(t, handler, "GET", "/api/hello", "", map[string]string{"X-Request-Id": "trace-1"}, 200)
+	if hello.Header().Get("X-Request-Id") != "trace-1" {
+		t.Fatal("request id was not preserved")
+	}
+	request(t, handler, "GET", "/api/admin/jobs", "", map[string]string{"X-API-Key": "test-key"}, 200)
 }
 
 func TestUsersAndFragments(t *testing.T) {

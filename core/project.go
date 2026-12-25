@@ -21,6 +21,7 @@ type Project struct {
 	Files       fs.FS
 	RegisterAPI func(*http.ServeMux)
 	Modules     func(Services) map[string]PageModule
+	Jobs        func(*JobQueue)
 	Middleware  map[string]Middleware
 	Pages       map[string]TemplPage
 	Layouts     map[string]TemplLayout
@@ -30,6 +31,8 @@ type Project struct {
 type Services struct {
 	DataCache      *DataCache
 	Reader, Writer *sql.DB
+	Jobs           *JobQueue
+	Sessions       Sessions
 	RevalidatePath func(string) int
 	RevalidateTag  func(string) int
 }

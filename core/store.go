@@ -115,6 +115,21 @@ func initializeDatabase(ctx context.Context, db *sql.DB, seedExamples bool) erro
 			id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL
 		);
 		CREATE TABLE IF NOT EXISTS kitsune_migrations (name TEXT PRIMARY KEY);
+		CREATE TABLE IF NOT EXISTS jobs (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			name TEXT NOT NULL,
+			payload TEXT NOT NULL,
+			status TEXT NOT NULL DEFAULT 'pending',
+			run_at INTEGER NOT NULL,
+			attempts INTEGER NOT NULL DEFAULT 0,
+			max_attempts INTEGER NOT NULL DEFAULT 3,
+			last_error TEXT,
+			unique_key TEXT UNIQUE,
+			locked_at INTEGER,
+			created_at INTEGER NOT NULL,
+			finished_at INTEGER
+		);
+		CREATE INDEX IF NOT EXISTS jobs_ready ON jobs (status, run_at);
 		DELETE FROM go_sessions WHERE expires <= unixepoch();
 	`); err != nil {
 		return err

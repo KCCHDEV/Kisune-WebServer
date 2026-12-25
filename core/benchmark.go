@@ -78,7 +78,15 @@ func (app *application) serverInfo() map[string]any {
 	return map[string]any{
 		"go": runtime.Version(), "core": "Kitsune", "platform": runtime.GOOS + " " + runtime.GOARCH,
 		"cores": runtime.NumCPU(), "memoryMB": mem.Sys / (1024 * 1024), "uptime": app.uptime(), "mode": mode,
+		"jobs": app.jobsStats(),
 	}
+}
+
+func (app *application) jobsStats() any {
+	if app.jobs == nil {
+		return JobStats{}
+	}
+	return app.jobs.Stats()
 }
 
 type benchResult struct {

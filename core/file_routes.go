@@ -565,7 +565,7 @@ func (app *application) fileRoutes(mux *http.ServeMux, rules RoutingRules) error
 		return err
 	}
 	modules := app.pageModules()
-	if err := app.registerFileRoutes(mux, routes, modules, app.project.Middleware); err != nil {
+	if err := app.registerFileRoutes(mux, routes, modules, app.routeMiddleware()); err != nil {
 		return err
 	}
 	if app.liveReloadRevision == "" {
@@ -603,6 +603,7 @@ func (app *application) registerFileRoutes(mux *http.ServeMux, routes []routeTem
 		policy := route.policy()
 		cacheable := policy.fresh > 0
 		handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			r = r.WithContext(withRequest(r.Context(), r))
 			if len(prerendered) != 0 {
 				key := r.URL.EscapedPath()
 				if r.URL.RawPath != "" {
@@ -688,6 +689,17 @@ func registerFileHandler(mux *http.ServeMux, pattern string, handler http.Handle
 }
 
 type Middleware func(http.Handler) http.Handler
+
+func (app *application) routeMiddleware() map[string]Middleware {
+	middleware := make(map[string]Middleware, len(app.project.Middleware)+1)
+	for name, wrap := range app.project.Middleware {
+		middleware[name] = wrap
+	}
+	if _, exists := middleware["login"]; !exists {
+		middleware["login"] = app.sessions.RequireLogin
+	}
+	return middleware
+}
 
 func resolveRouteMiddleware(names []string, registered map[string]Middleware) ([]Middleware, error) {
 	var chain []Middleware
