@@ -16,9 +16,9 @@ func GeneratedPages() map[string]routeview.Page {
 	return map[string]routeview.Page{
 		"docs/guides.templ":                          {Render: func(view routeview.View) templ.Component { return routepkg0.Guide(view) }},
 		"docs/layouts.templ":                         {Render: func(view routeview.View) templ.Component { return routepkg0.Layouts() }},
-		"docs/loaders.templ":                         {Render: func(view routeview.View) templ.Component { return routepkg0.Loaders() }},
+		"docs/loaders.templ":                         {Render: func(view routeview.View) templ.Component { return routepkg0.Loaders(view) }},
 		"docs/page.templ":                            {Render: func(view routeview.View) templ.Component { return routepkg0.Index(view) }},
-		"docs/routing.templ":                         {Render: func(view routeview.View) templ.Component { return routepkg0.Routing() }},
+		"docs/routing.templ":                         {Render: func(view routeview.View) templ.Component { return routepkg0.Routing(view) }},
 		"docs/todos.templ":                           {Render: func(view routeview.View) templ.Component { return routepkg0.Todos(view) }},
 		"examples/products/catalog.templ":            {Render: func(view routeview.View) templ.Component { return routepkg1.Catalog(view) }},
 		"examples/products/error.templ":              {Render: func(view routeview.View) templ.Component { return routepkg1.Failure() }},
@@ -30,12 +30,15 @@ func GeneratedPages() map[string]routeview.Page {
 		"examples/stream/page.templ":                 {Render: func(view routeview.View) templ.Component { return routepkg4.Page(view) }},
 		"index.templ":                                {Render: func(view routeview.View) templ.Component { return Home(view) }},
 		"templ.templ":                                {Render: func(view routeview.View) templ.Component { return TemplDemo() }},
+		"tour.templ":                                 {Render: func(view routeview.View) templ.Component { return Tour(view) }},
 	}
 }
 
 func GeneratedLayouts() map[string]routeview.Layout {
 	return map[string]routeview.Layout{
-		"docs/layout.templ":            func(view routeview.View, content templ.Component) templ.Component { return routepkg0.Layout(content) },
+		"docs/layout.templ": func(view routeview.View, content templ.Component) templ.Component {
+			return routepkg0.Layout(view, content)
+		},
 		"examples/stream/layout.templ": func(view routeview.View, content templ.Component) templ.Component { return routepkg4.Layout(content) },
 	}
 }

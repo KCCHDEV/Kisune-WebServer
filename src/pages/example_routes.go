@@ -12,12 +12,16 @@ func ExamplePages() map[string]routeview.Page {
 	pages := GeneratedPages()
 	metadata := map[string]routeview.Page{
 		"index.templ": {
+			Title: "Full-stack framework for Go", Wide: true, Description: "Kitsune เป็นเฟรมเวิร์ก Full-stack บน Go ลองใช้ file routing, streaming SSR, caching และ JSON API จากเบราว์เซอร์",
+			Metadata: routeview.Metadata{Canonical: "/", Robots: "index, follow", OpenGraph: &routeview.OpenGraph{Image: "/public/kitsune.jpg", ImageAlt: "จิ้งจอก Kitsune"}},
+		},
+		"tour.templ": {
 			Title: "เว็บเซิร์ฟเวอร์ Go", Description: "Kitsune เสิร์ฟหน้า templ, JSON, SQLite และตัวอย่างที่รันได้จากโปรเซสเดียว",
 			Wide: true,
 			Metadata: routeview.Metadata{
-				Canonical: "/", Robots: "index, follow",
+				Canonical: "/tour", Robots: "index, follow",
 				OpenGraph: &routeview.OpenGraph{
-					Title: "Kitsune เว็บเซิร์ฟเวอร์ Go",
+					Title:       "Kitsune เว็บเซิร์ฟเวอร์ Go",
 					Description: "เปิดตัวอย่างหน้า templ, streaming, แคช และ API จากเซิร์ฟเวอร์เดียว",
 				},
 			},

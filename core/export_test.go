@@ -17,6 +17,33 @@ import (
 	"github.com/a-h/templ"
 )
 
+func TestExportedGuidesOmitLiveDemos(t *testing.T) {
+	s := testSite()
+	sources, err := s.pageSources()
+	if err != nil {
+		t.Fatal(err)
+	}
+	public, err := fs.Sub(s.project.Files, "public")
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, _, err := s.buildStaticSite(t.Context(), sources, public, s.catalog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range []string{"docs/index.html", "docs/guides/index.html", "docs/routing/index.html", "docs/loaders/index.html", "docs/layouts/index.html"} {
+		page := string(files[file])
+		if !strings.Contains(page, `href="/docs/guides"`) || !strings.Contains(page, s.assetURL("home.css")) {
+			t.Errorf("%s is missing its shared guide layout", file)
+		}
+		for _, live := range []string{`href="/#`, `href="/docs/todos"`, `href="/openapi"`, `src="/public/home.js`} {
+			if strings.Contains(page, live) {
+				t.Errorf("%s depends on live site %q", file, live)
+			}
+		}
+	}
+}
+
 func TestPrerenderedFileRoutes(t *testing.T) {
 	app, handler := testApplication(t)
 	headers := map[string]string{"Accept-Encoding": "gzip"}

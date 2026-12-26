@@ -8,7 +8,52 @@ package pages
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
-import "github.com/KCCHDEV/Kisune-WebServer/internal/routeview"
+import (
+	"strconv"
+
+	"github.com/KCCHDEV/Kisune-WebServer/internal/routeview"
+)
+
+type liveDemo struct {
+	id, name, file, code, caption, path string
+}
+
+var liveDemos = []liveDemo{
+	{"route", "File routing", "examples/products/param_id.templ", `templ Detail(view routeview.View) {
+    {{ item := view.Data.(exampledata.Product) }}
+    <h1>{ item.Name }</h1>
+    <dl>
+        <dt>หมวดหมู่</dt>
+        <dd>{ item.Category }</dd>
+        <dt>ราคา</dt>
+        <dd>{ strconv.Itoa(item.Price) } บาท</dd>
+    </dl>
+}`, "ชื่อไฟล์ param_id.templ รับ ID จาก URL ลองเปลี่ยน ID เพื่อให้ loader อ่านสินค้าอีกชิ้นจาก SQLite", "/examples/products/42"},
+	{"stream", "Streaming SSR", "examples/stream/route.json", `{
+    "module": "streamDemo",
+    "stream": true
+}`, "เดโมหน่วง loader ไว้ 350 ms ดูว่าเบราว์เซอร์ได้รับ loading.templ และจำนวนสินค้าครบเมื่อไร", "/examples/stream"},
+	{"cache", "Caching", "examples/products/catalog.route.json", `{
+    "module": "catalog",
+    "cache": {
+        "revalidate": 60,
+        "stale": 30,
+        "tags": ["products"],
+        "query": ["category"]
+    }
+}`, "ทดสอบด้วยสองคำขอต่อหมวด ดู X-Cache และเวลาที่เบราว์เซอร์ใช้ ถ้าหน้านี้อยู่ในแคชแล้ว ทั้งสองครั้งอาจได้ HIT", "/examples/products/catalog?category=SSD"},
+	{"static", "Prerender", "src/pages/example_routes.go", `GenerateStaticParams: func(_ context.Context) (
+    []map[string]string, error,
+) {
+    return []map[string]string{
+        {"id": "42"},
+        {"id": "64"},
+    }, nil
+},`, "สร้าง HTML ให้ ID 42 และ 64 ตอนเริ่มแอป ลอง ID 43 เพื่อดูเส้นทางที่เรนเดอร์เมื่อมีคำขอ", "/examples/routing/42"},
+	{"api", "JSON API", "src/api/hello.go", `func Register(mux *http.ServeMux) {
+    mux.HandleFunc("GET /api/hello", hello)
+}`, "ใส่ชื่อเพื่อส่ง query ให้ handler ของ Go แล้วดู JSON ที่ตอบกลับ", "/api/hello"},
+}
 
 func Home(view routeview.View) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
@@ -31,47 +76,314 @@ func Home(view routeview.View) templ.Component {
 			templ_7745c5c3_Var1 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"show\"><div class=\"show-intro\" data-show-intro hidden><img class=\"show-intro-art\" src=\"/public/kitsune-night.jpg?v=1\" alt=\"\"><div class=\"show-intro-shade\" aria-hidden=\"true\"></div><div class=\"show-intro-gate\" aria-hidden=\"true\"><i></i><i></i></div><button class=\"show-intro-skip\" type=\"button\" data-show-skip>ข้าม</button><div class=\"show-intro-stage\"><p class=\"show-intro-name\">Kitsune</p><p class=\"show-intro-line\">โปรเซสเดียว เปิดหน้าได้ทันที</p></div></div><div class=\"show-aura\" aria-hidden=\"true\"></div><canvas class=\"show-sparks\" data-show-sparks aria-hidden=\"true\"></canvas><section class=\"show-hero\"><div class=\"show-wrap show-hero-grid\"><div class=\"show-hero-inner\"><p class=\"show-mark\"><svg viewBox=\"0 0 48 48\" aria-hidden=\"true\"><path d=\"M8 18h32M12 18v18M36 18v18M6 14h36\"></path> <path d=\"M18 36c2.4-6 9.6-6 12 0\"></path></svg> Kitsune</p><h1>เปิดหน้าได้ทันที<br>จากโปรเซส Go</h1><p class=\"show-lead\">เขียนหน้าเป็นไฟล์ templ แล้วเสิร์ฟ HTML, JSON, SQLite และงานเบื้องหลังจากโปรเซสเดียว แผงด้านล่างยิงคำขอจริงไปที่เซิร์ฟเวอร์ที่คุณเปิดอยู่</p><div class=\"show-actions\"><a class=\"show-btn show-btn-primary\" href=\"/examples\" preload=\"viewport\">เปิดตัวอย่างที่รันอยู่</a> <a class=\"show-btn\" href=\"/docs\">อ่านวิธีใช้</a></div><div class=\"show-command-row\"><code data-show-cmd>go run ./cmd/create -name \"My Shop\" ../my-shop</code> <button type=\"button\" data-show-copy>คัดลอก</button></div></div><figure class=\"show-hero-art\"><img src=\"/public/kitsune-hero.jpg?v=1\" alt=\"จิ้งจอก Kitsune นั่งหน้าโทริอิยามเย็น\"></figure></div><div class=\"show-wrap\"><div class=\"show-stage\"><figure class=\"show-code\"><figcaption><i></i><i></i><i></i> src/pages/index.templ</figcaption><pre><code data-show-type>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<kitsune-showcase><section class=\"ks-stage\"><canvas aria-hidden=\"true\"></canvas><div class=\"ks-focus\"><h1>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templ.Raw("<span class=\"k\">templ</span> Home() {\n  &lt;h1&gt;เปิดหน้าได้ทันที&lt;/h1&gt;\n  &lt;p&gt;เสิร์ฟจากโปรเซส Go&lt;/p&gt;\n  &lt;a href=<span class=\"s\">\"/examples\"</span>&gt;เปิดตัวอย่าง&lt;/a&gt;\n}").Render(ctx, templ_7745c5c3_Buffer)
+		var templ_7745c5c3_Var2 string
+		templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(view.Project)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages/index.templ`, Line: 55, Col: 22}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</code></pre></figure><div class=\"show-meter\" aria-live=\"polite\"><div class=\"show-meter-read\"><p class=\"show-meter-host\">เซิร์ฟเวอร์นี้</p><p class=\"show-meter-time\"><strong data-show-ms>—</strong><span>ms</span></p><p class=\"show-meter-state\" data-show-status>กำลังต่อเซิร์ฟเวอร์</p></div><ol class=\"show-log\" data-show-log></ol></div></div></div></section><div class=\"show-marquee\" aria-hidden=\"true\"><div class=\"show-marquee-track\"><span>templ</span><span>streaming</span><span>SQLite</span><span>session</span><span>cache</span><span>jobs</span><span>OpenAPI</span><span>WebSocket</span> <span>templ</span><span>streaming</span><span>SQLite</span><span>session</span><span>cache</span><span>jobs</span><span>OpenAPI</span><span>WebSocket</span></div></div><section class=\"show-wrap show-journey\" data-reveal><div class=\"show-head\"><h2>คำขอหนึ่งครั้ง<br>เดินทางในโปรเซสเดียว</h2><p>เบราว์เซอร์ยิงเข้ามา Kitsune เลือกเส้นทาง แล้วตอบเป็นหน้า JSON หรือข้อมูลจาก SQLite</p></div><ol class=\"show-path\" data-show-path><li class=\"is-on\"><strong>เบราว์เซอร์</strong><span>เปิดหน้าหรือยิง API</span></li><li><strong>Kitsune</strong><span>จับเส้นทางจากไฟล์</span></li><li><strong>templ และข้อมูล</strong><span>เรนเดอร์หรืออ่าน SQLite</span></li><li><strong>คำตอบ</strong><span>HTML, JSON หรือสตรีม</span></li></ol></section><section class=\"show-wrap show-story\" data-reveal><div class=\"show-story-copy\"><p class=\"show-story-kicker\">หลักของเฟรมเวิร์กนี้</p><h2>ไฟล์คือเส้นทาง</h2><p>วาง templ ใน src/pages แล้วได้ URL ตามโฟลเดอร์ ไม่ต้องลงทะเบียนทีละหน้า และไม่ต้องประกอบเซิร์ฟเวอร์หลายชิ้นก่อนเปิดหน้าแรก</p></div><figure class=\"show-code\"><figcaption><i></i><i></i><i></i> src/pages/about.templ</figcaption><pre><code>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<span>.</span></h1><h2>Full-stack framework for Go</h2><p>สร้างหน้าเว็บและ API ด้วย Go และ templ<br>ส่ง HTML แบบสตรีม แล้ว deploy ทั้งแอปด้วยไฟล์เดียว</p><div class=\"ks-actions\"><a class=\"ks-go\" href=\"/docs/guides\" preload>เริ่มใช้งาน <span aria-hidden=\"true\">→</span></a> <button class=\"ks-copy\" type=\"button\" title=\"คัดลอกคำสั่งสำหรับรันในโฟลเดอร์โปรเจกต์\"><span>$</span><samp>go run ./cmd/dev</samp><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" aria-hidden=\"true\"><rect x=\"8\" y=\"8\" width=\"12\" height=\"13\" rx=\"2\"></rect><path d=\"M15 5V3H4v13h1\"></path></svg></button> <small role=\"status\"></small></div></div><button type=\"button\" class=\"ks-motion\" aria-label=\"หยุดภาพเคลื่อนไหว\" title=\"หยุดภาพเคลื่อนไหว\">Ⅱ</button></section><section class=\"ks-shell ks-lab\" id=\"playground\" aria-label=\"ทดลองเฟรมเวิร์ก\"><div class=\"ks-switch\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templ.Raw("<span class=\"k\">templ</span> About() {\n  &lt;h1&gt;เกี่ยวกับ Kitsune&lt;/h1&gt;\n  &lt;p&gt;หน้านี้คือ /about&lt;/p&gt;\n}").Render(ctx, templ_7745c5c3_Buffer)
+		for i, d := range liveDemos {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<button type=\"button\" id=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var3 string
+			templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.ResolveAttributeValue("try-" + d.id)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages/index.templ`, Line: 69, Col: 45}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var3)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "\" data-demo=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var4 string
+			templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.ResolveAttributeValue(d.id)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages/index.templ`, Line: 69, Col: 64}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var4)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "\" aria-controls=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var5 string
+			templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.ResolveAttributeValue("demo-" + d.id)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages/index.templ`, Line: 69, Col: 97}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var5)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "\" aria-pressed=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var6 string
+			templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.ResolveAttributeValue(strconv.FormatBool(i == 0))
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages/index.templ`, Line: 69, Col: 141}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var6)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var7 string
+			templ_7745c5c3_Var7, templ_7745c5c3_Err = templ.JoinStringErrs(d.name)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages/index.templ`, Line: 69, Col: 152}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var7))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "</button>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "</div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "</code></pre></figure></section><section class=\"show-wrap show-flow\"><article data-reveal><div><h3>หน้าโหลดข้อมูลเอง</h3><p>loader ส่งข้อมูลเข้าหน้า แล้วเรนเดอร์บนเซิร์ฟเวอร์ได้ทันที</p></div><figure class=\"show-code\"><figcaption><i></i><i></i><i></i> catalog.templ</figcaption><pre><code>")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
+		for i, d := range liveDemos {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<article id=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var8 string
+			templ_7745c5c3_Var8, templ_7745c5c3_Err = templ.ResolveAttributeValue("demo-" + d.id)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages/index.templ`, Line: 73, Col: 32}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var8)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			if i != 0 {
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, " hidden")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "><div class=\"ks-source\"><div class=\"ks-bar\"><span aria-hidden=\"true\">&lt;/&gt;</span> ")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var9 string
+			templ_7745c5c3_Var9, templ_7745c5c3_Err = templ.JoinStringErrs(d.file)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages/index.templ`, Line: 77, Col: 15}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var9))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, " <button type=\"button\" class=\"ks-copy-code\" aria-label=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var10 string
+			templ_7745c5c3_Var10, templ_7745c5c3_Err = templ.ResolveAttributeValue("คัดลอกโค้ด " + d.name)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages/index.templ`, Line: 78, Col: 105}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var10)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "\" title=\"คัดลอกโค้ด\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" aria-hidden=\"true\"><rect x=\"8\" y=\"8\" width=\"12\" height=\"13\" rx=\"2\"></rect><path d=\"M15 5V3H4v13h1\"></path></svg></button></div><pre tabindex=\"0\"><code>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var11 string
+			templ_7745c5c3_Var11, templ_7745c5c3_Err = templ.JoinStringErrs(d.code)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages/index.templ`, Line: 82, Col: 38}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var11))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "</code></pre><small role=\"status\"></small></div><div class=\"ks-live\"><div class=\"ks-bar\"><i></i>Live preview <output></output></div><div class=\"ks-inside\"><a href=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var12 templ.SafeURL
+			templ_7745c5c3_Var12, templ_7745c5c3_Err = templ.JoinURLErrs(d.path)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages/index.templ`, Line: 88, Col: 23}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var12))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "\" hx-boost=\"false\" class=\"ks-url\"><b>GET</b> <samp>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var13 string
+			templ_7745c5c3_Var13, templ_7745c5c3_Err = templ.JoinStringErrs(d.path)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages/index.templ`, Line: 88, Col: 83}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var13))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "</samp> ↗</a><p>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var14 string
+			templ_7745c5c3_Var14, templ_7745c5c3_Err = templ.JoinStringErrs(d.caption)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages/index.templ`, Line: 89, Col: 21}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var14))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "</p><form hx-boost=\"false\" action=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var15 templ.SafeURL
+			templ_7745c5c3_Var15, templ_7745c5c3_Err = templ.JoinURLErrs(d.path)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages/index.templ`, Line: 90, Col: 45}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var15))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "\" method=\"get\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			switch d.id {
+			case "route", "static":
+				for _, id := range []string{"42", "43", "64"} {
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<button type=\"submit\" name=\"id\" value=\"")
+					if templ_7745c5c3_Err != nil {
+						return templ_7745c5c3_Err
+					}
+					var templ_7745c5c3_Var16 string
+					templ_7745c5c3_Var16, templ_7745c5c3_Err = templ.ResolveAttributeValue(id)
+					if templ_7745c5c3_Err != nil {
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages/index.templ`, Line: 94, Col: 53}
+					}
+					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var16)
+					if templ_7745c5c3_Err != nil {
+						return templ_7745c5c3_Err
+					}
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "\">")
+					if templ_7745c5c3_Err != nil {
+						return templ_7745c5c3_Err
+					}
+					var templ_7745c5c3_Var17 string
+					templ_7745c5c3_Var17, templ_7745c5c3_Err = templ.JoinStringErrs("ID " + id)
+					if templ_7745c5c3_Err != nil {
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages/index.templ`, Line: 94, Col: 68}
+					}
+					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var17))
+					if templ_7745c5c3_Err != nil {
+						return templ_7745c5c3_Err
+					}
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "</button>")
+					if templ_7745c5c3_Err != nil {
+						return templ_7745c5c3_Err
+					}
+				}
+			case "stream":
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "<button type=\"submit\">▶ ดูการส่ง HTML</button>")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+			case "cache":
+				for _, category := range []string{"SSD", "เมาส์", "จอ"} {
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "<button type=\"submit\" name=\"category\" value=\"")
+					if templ_7745c5c3_Err != nil {
+						return templ_7745c5c3_Err
+					}
+					var templ_7745c5c3_Var18 string
+					templ_7745c5c3_Var18, templ_7745c5c3_Err = templ.ResolveAttributeValue(category)
+					if templ_7745c5c3_Err != nil {
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages/index.templ`, Line: 100, Col: 65}
+					}
+					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var18)
+					if templ_7745c5c3_Err != nil {
+						return templ_7745c5c3_Err
+					}
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "\">")
+					if templ_7745c5c3_Err != nil {
+						return templ_7745c5c3_Err
+					}
+					var templ_7745c5c3_Var19 string
+					templ_7745c5c3_Var19, templ_7745c5c3_Err = templ.JoinStringErrs(category)
+					if templ_7745c5c3_Err != nil {
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages/index.templ`, Line: 100, Col: 78}
+					}
+					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var19))
+					if templ_7745c5c3_Err != nil {
+						return templ_7745c5c3_Err
+					}
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "</button>")
+					if templ_7745c5c3_Err != nil {
+						return templ_7745c5c3_Err
+					}
+				}
+			case "api":
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "<input name=\"name\" value=\"Kitsune\" aria-label=\"ชื่อที่ใช้ทักทาย\" maxlength=\"60\" required> <button type=\"submit\">ส่งคำขอ</button>")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "</form><div class=\"ks-result\" aria-live=\"polite\"><a href=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var20 templ.SafeURL
+			templ_7745c5c3_Var20, templ_7745c5c3_Err = templ.JoinURLErrs(d.path)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages/index.templ`, Line: 107, Col: 65}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var20))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "\" hx-boost=\"false\">เปิดตัวอย่าง ↗</a></div></div></div></article>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
 		}
-		templ_7745c5c3_Err = templ.Raw("<span class=\"k\">templ</span> Catalog(view routeview.View) {\n  items := view.Data.([]Product)\n  <span class=\"k\">for</span> _, item := <span class=\"k\">range</span> items {\n    &lt;p&gt;item name&lt;/p&gt;\n  }\n}").Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</code></pre></figure></article><article data-reveal><div><h3>ฟอร์มบันทึกแล้วล้างแคช</h3><p>action รับฟอร์ม เขียน SQLite แล้วล้างแคชของเส้นทางที่เกี่ยวข้อง</p></div><figure class=\"show-code\"><figcaption><i></i><i></i><i></i> todos.templ</figcaption><pre><code>")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templ.Raw("&lt;form method=<span class=\"s\">\"post\"</span>&gt;\n  &lt;input name=<span class=\"s\">\"text\"</span>/&gt;\n  &lt;button&gt;เพิ่ม&lt;/button&gt;\n&lt;/form&gt;").Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</code></pre></figure></article><article data-reveal><div><h3>แคช session และคิว</h3><p>หน้าสาธารณะมี ETag ใช้ /api/me ได้ทุกโปรเจกต์ และงานเบื้องหลังอยู่ใน SQLite</p></div><figure class=\"show-code\"><figcaption><i></i><i></i><i></i> session</figcaption><pre><code>")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templ.Raw("GET /api/me\n{&#34;user&#34;:&#34;kitsune&#34;}\n\ngo run ./cmd/dev").Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "</code></pre></figure></article></section><section class=\"show-wrap show-index\" data-reveal><div class=\"show-head\"><h2>ลองของที่เซิร์ฟเวอร์นี้เสิร์ฟอยู่</h2><p>ทุกเส้นทางด้านล่างเป็นหน้าจริง กดแล้วเห็นผลทันที</p></div><div class=\"show-routes\"><a href=\"/docs/todos\" preload><strong>Server actions</strong> <span>เพิ่มรายการแล้วล้างแคช</span> <code>/docs/todos</code></a> <a href=\"/examples/stream\" preload><strong>Streaming SSR</strong> <span>ส่ง layout ก่อนข้อมูล</span> <code>/examples/stream</code></a> <a href=\"/examples/products/catalog?category=SSD\" preload><strong>แคชตาม query</strong> <span>กรองหมวดโดยไม่ปนแคช</span> <code>/examples/products/catalog</code></a> <a href=\"/benchmark\" preload><strong>วัดความเร็ว</strong> <span>ยิงจากเบราว์เซอร์</span> <code>/benchmark</code></a> <a href=\"/openapi\" preload><strong>เอกสาร API</strong> <span>session และคิวงาน</span> <code>/openapi</code></a> <a href=\"/examples/websocket\" preload><strong>ห้องแชท</strong> <span>คุยกันสองแท็บ</span> <code>/examples/websocket</code></a></div></section><section class=\"show-wrap show-end\" data-reveal><h2>เปิดของจริงต่อได้เลย</h2><p>เอกสารอยู่ที่ /docs ตัวอย่างทั้งหมดอยู่ที่ /examples</p><div class=\"show-actions\"><a class=\"show-btn show-btn-primary\" href=\"/docs/guides\">เริ่มใช้งาน</a> <a class=\"show-btn\" href=\"https://github.com/KCCHDEV/Kisune-WebServer\" hx-boost=\"false\">เปิด GitHub</a></div></section></div><script src=\"/public/show.js?v=16\" defer></script>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "</section><section class=\"ks-shell ks-realtime\" id=\"realtime\"><div><span class=\"ks-tag\">Server-Sent Events</span><h2>ข้อมูลสดบนหน้าเดิม</h2><p>Go ส่งราคาจำลองทุกวินาทีผ่านการเชื่อมต่อเดียว กราฟวาดจุดใหม่เมื่อได้รับ event ลองหยุดสตรีมแล้วเริ่มใหม่ได้เลย</p><button type=\"button\" class=\"ks-go ks-connect\">เปิดสตรีม</button> <a href=\"/examples/sse\" hx-boost=\"false\">ดูตัวอย่างเต็ม ↗</a></div><div class=\"ks-scope\"><div class=\"ks-bar\">/examples/sse/stream <output>ยังไม่เชื่อมต่อ</output></div><strong>—</strong><small>ราคาเดโม</small> <svg viewBox=\"0 0 480 150\" role=\"img\" aria-label=\"ราคาจำลอง 30 ค่าล่าสุด\"><defs><linearGradient id=\"ks-price-fill\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop stop-color=\"currentColor\" stop-opacity=\".4\"></stop><stop offset=\"1\" stop-color=\"currentColor\" stop-opacity=\"0\"></stop></linearGradient></defs> <polygon fill=\"url(#ks-price-fill)\"></polygon> <polyline fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linejoin=\"round\"></polyline> <circle cx=\"0\" cy=\"75\" r=\"5\" fill=\"currentColor\"></circle></svg> <code>source.addEventListener(\"price\", updateChart)</code></div></section><section class=\"ks-shell ks-gallery\" id=\"showcase\"><span class=\"ks-tag\">Showcase</span><h2>สร้างอะไรได้บ้าง</h2><div><a href=\"/examples/products/catalog\"><div class=\"ks-mini ks-store\" aria-hidden=\"true\"><svg viewBox=\"0 0 100 80\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\"><rect x=\"9\" y=\"7\" width=\"82\" height=\"51\" rx=\"5\"></rect><path d=\"M44 58v11m12-11v11m-23 1h34\"></path><path d=\"M10 48h80\"></path></svg><div>จอ Lite 1042<br>39,588 ฿</div></div><b>Product catalog ↗</b><span>กรองสินค้าจาก SQLite และแยกแคชตาม query</span></a> <a href=\"/docs/todos\"><div class=\"ks-mini ks-list\" aria-hidden=\"true\"><div>✓\u3000<del>สร้างหน้าแรก</del></div><div>✓\u3000<del>เชื่อมต่อ API</del></div><div>○\u3000ทดสอบบนมือถือ</div></div><b>Task manager ↗</b><span>เพิ่มและลบงานด้วย Server Actions พร้อมล้างแคชตามแท็ก</span></a> <a href=\"/examples/websocket\" hx-boost=\"false\"><div class=\"ks-mini ks-chat\" aria-hidden=\"true\"><div>เห็นข้อความไหม?</div><div>เห็นแล้ว ส่งมาได้เลย</div><div>• • •</div></div><b>Live chat ↗</b><span>เปิดสองหน้าต่างแล้วส่งข้อความหากันผ่าน WebSocket</span></a></div><nav class=\"ks-gallery-links\" aria-label=\"สำรวจ Kitsune\"><a href=\"/tour\" hx-boost=\"false\">ชมเส้นทางคำขอใน Go ↗</a> <a href=\"/examples\">ตัวอย่างทั้งหมด →</a></nav></section><section class=\"ks-shell ks-plan\" id=\"roadmap\"><h2>ฟีเจอร์ที่วางแผนไว้</h2><p>แนวทางที่เสนอสำหรับ Kitsune ในอนาคต</p><details open><summary>DevTools profiler</summary><p>เปิดหน้าไหนก็ไล่ดูเวลาของ loader, render และการรอแคชของหน้านั้นได้ พร้อมลิงก์กลับไปยังไฟล์ต้นทาง</p></details> <details><summary>Typed routes</summary><p>สร้างฟังก์ชัน Go สำหรับประกอบ URL จากไฟล์ใน src/pages เพื่อให้ compiler ช่วยตรวจพารามิเตอร์เมื่อย้ายหรือเปลี่ยนชื่อหน้า</p></details> <details><summary>Distributed cache</summary><p>ใช้ Redis ร่วมกันหลายเซิร์ฟเวอร์ แล้วล้างข้อมูลและ HTML ด้วยแท็กเดียวจากเครื่องใดก็ได้</p></details> <details><summary>Deployment adapters</summary><p>สร้างชุดไฟล์สำหรับ Docker และเว็บ static พร้อมตรวจความพร้อมของแอปก่อนรับคำขอ</p></details></section></kitsune-showcase>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

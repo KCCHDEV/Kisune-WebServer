@@ -161,8 +161,12 @@ func projectFiles(source fs.FS, p project) (map[string][]byte, error) {
 }
 
 func keepAsset(name string, examples bool) bool {
-	if !examples && name == "public/bench.js" {
-		return false
+	if !examples {
+		switch name {
+		case "public/bench.js", "public/home.js", "public/home.css", "public/kitsune.jpg",
+			"public/show.js", "public/kitsune-hero.jpg", "public/kitsune-night.jpg", "public/kitsune-mask.png":
+			return false
+		}
 	}
 	switch strings.ToLower(path.Ext(name)) {
 	case ".templ":

@@ -19,6 +19,9 @@ func TestProjectPresets(t *testing.T) {
 		"public/.private.json":         {Data: []byte("private")},
 		"public/app.css":               {Data: []byte("body {}")},
 		"public/bench.js":              {Data: []byte("example")},
+		"public/home.js":               {Data: []byte("example")},
+		"public/home.css":              {Data: []byte("example")},
+		"public/kitsune.jpg":           {Data: []byte("example")},
 		"templates/routing.json":       {Data: []byte("{}")},
 		"src/components/site.html":     {Data: []byte("<h1>Site</h1>")},
 		"src/pages/example/index.html": {Data: []byte("<h1>Example</h1>")},
@@ -44,7 +47,7 @@ func TestProjectPresets(t *testing.T) {
 					t.Errorf("copied %s", name)
 				}
 			}
-			for _, name := range []string{"public/bench.js", "src/pages/example/index.html", "core/server_test.go"} {
+			for _, name := range []string{"public/bench.js", "public/home.js", "public/home.css", "public/kitsune.jpg", "src/pages/example/index.html", "core/server_test.go"} {
 				if _, ok := files[name]; ok != (preset == "examples") {
 					t.Errorf("unexpected example file %s in %s preset", name, preset)
 				}

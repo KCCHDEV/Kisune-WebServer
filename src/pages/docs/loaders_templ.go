@@ -8,7 +8,9 @@ package docs
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
-func Loaders() templ.Component {
+import "github.com/KCCHDEV/Kisune-WebServer/internal/routeview"
+
+func Loaders(view routeview.View) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -29,9 +31,47 @@ func Loaders() templ.Component {
 			templ_7745c5c3_Var1 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1>Loaders</h1><p>HTTP handler โหลดข้อมูลก่อนส่งให้ template หน้าแบบไฟล์อ่าน path parameters ผ่าน <code>PageView.Params</code> และรับข้อมูลที่ loader ส่งกลับผ่าน <code>PageView.Data</code></p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1 id=\"ks-doc-loaders\">Loaders</h1><p>แยกงานอ่านข้อมูลไว้ใน Go แล้วส่งผลลัพธ์ให้ <code>.templ</code> ผ่าน <code>view.Data</code> ตัวอย่างนี้ใช้ module ชื่อ <code>product</code> ของโปรเจกต์ตัวอย่าง</p><h2>ผูกไฟล์หน้ากับ module</h2>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = snippet("src/pages/examples/products/param_id.route.json", `{
+    "module": "product",
+    "cache": {
+        "revalidate": 60,
+        "stale": 30,
+        "tags": ["products"]
+    }
+}`).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<p>ในโปรเจกต์ที่สร้างเอง ให้ลงทะเบียน <code>PageModule</code> ผ่าน <code>core.Project.Modules</code> ใน <code>project.go</code> ฟังก์ชัน <code>Load</code> จะรับ <code>context.Context</code> และ <code>core.PageRequest</code> อ่าน ID จาก <code>request.Params[\"id\"]</code> แล้วคืนข้อมูลหรือ <code>core.ErrPageNotFound</code></p><h2>ใช้ข้อมูลในหน้า</h2>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = snippet("src/pages/examples/products/param_id.templ", `templ Detail(view routeview.View) {
+    {{ item := view.Data.(exampledata.Product) }}
+    <h1>{ item.Name }</h1>
+    <p>{ item.Category }</p>
+}`).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<p>แคช HTML เก็บหน้านี้ไว้ 60 วินาที จากนั้นส่งหน้าเดิมได้อีก 30 วินาทีระหว่างสร้างใหม่ ใช้เฉพาะข้อมูลสาธารณะ หากแก้สินค้าให้เรียก <code>Services.RevalidateTag(\"products\")</code> หลังบันทึกสำเร็จ</p>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if !view.Export {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<p><a href=\"/#try-cache\">ทดสอบแคชแยกตามหมวดสินค้า ↗</a></p><a class=\"ks-next\" href=\"/docs/todos\">Server Actions →</a>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		} else {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<a class=\"ks-next\" href=\"/docs\">กลับไปหน้าเอกสาร →</a>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
 		}
 		return nil
 	})

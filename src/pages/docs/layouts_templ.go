@@ -29,20 +29,38 @@ func Layouts() templ.Component {
 			templ_7745c5c3_Var1 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1>Layouts</h1><p>วาง <code>layout.templ</code> ในโฟลเดอร์ของหน้าเพื่อครอบหน้านั้นและหน้าลูก เนื้อหาของหน้าจะอยู่ใน <code>templ.Component</code> ที่ส่งให้ layout และเรนเดอร์ด้วย <code>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1 id=\"ks-doc-layouts\">Layouts</h1><p>วาง <code>layout.templ</code> ในโฟลเดอร์ของหน้าเพื่อใช้โครงเดียวกันกับหน้าลูก เช่น เมนูคู่มือที่เห็นอยู่บนหน้านี้</p>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = snippet("src/pages/docs/layout.templ", `package docs
+
+templ Layout(content templ.Component) {
+    <nav>
+        <a href="/docs">เอกสาร</a>
+        <a href="/docs/guides">เริ่มใช้งาน</a>
+    </nav>
+    <article>
+        @content
+    </article>
+}`).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<h2>ซ้อน layout ตามโฟลเดอร์</h2><p>เมื่อเปิด <code>/docs/guides</code> ระบบจะเรนเดอร์เนื้อหาหน้า แล้วนำไปวางที่ <code>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var2 string
 		templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs("@content")
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages/docs/layouts.templ`, Line: 5, Col: 368}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `pages/docs/layouts.templ`, Line: 18, Col: 195}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</code></p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "</code> ใน layout ของ <code>docs</code> หากมี layout ที่รากด้วย จะครอบเป็นชั้นนอกสุด</p><p>หาก layout ต้องอ่านข้อมูลจาก loader ให้รับ <code>view routeview.View</code> เพิ่มเป็นพารามิเตอร์แรกก่อน <code>content</code></p><a class=\"ks-next\" href=\"/docs/loaders\">Loaders →</a>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
