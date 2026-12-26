@@ -40,7 +40,7 @@
     stopBtn.disabled = false
     for (const el of root.querySelectorAll('[data-stat]')) el.textContent = '…'
 
-    // ยิง warm-up 50 ครั้งก่อน ให้ JIT ฝั่งเซิร์ฟเวอร์อุ่นเครื่อง
+    // อุ่นการเชื่อมต่อและแคชก่อนจับเวลา
     await Promise.all(Array.from({ length: 50 }, () => fetch(url, { cache: 'no-store' }).then((r) => r.arrayBuffer()).catch(() => {})))
 
     const worker = async () => {

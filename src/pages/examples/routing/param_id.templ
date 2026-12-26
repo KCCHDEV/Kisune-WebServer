@@ -1,0 +1,9 @@
+package routing
+
+import "github.com/KCCHDEV/Kisune-WebServer/internal/routeview"
+
+templ PathParameter(view routeview.View) {
+	{{ id := view.Params["id"] }}
+	<h1>Path parameter</h1>
+	<p>{ id }</p>
+}

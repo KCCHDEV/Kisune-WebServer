@@ -12,7 +12,7 @@
  *  UI        hx-indicator="css" · class htmx-request / htmx-indicator · hx-disabled-elt="this | find button | css"
  *            hx-confirm="ข้อความ" · hx-push-url="true" · hx-on--after-request="js" · hx-on:click="js"
  *  boost     hx-boost="true" บน <body> = ลิงก์/ฟอร์มทั้งหน้าเปลี่ยนหน้าแบบไม่โหลดใหม่ (hx-boost="false" ยกเว้น)
- *  preload   hx-ext="preload" + attribute preload บน container = เริ่มโหลดหน้าตอนกดเมาส์ลง (preload="mouseover" = ตอน hover)
+ *  preload   hx-ext="preload" + attribute preload บน container = เริ่มโหลดหน้าตอนกดเมาส์ลง (preload="mouseover" = ตอน hover, preload="viewport" = เมื่อลิงก์เข้าจอ)
  *  SSE       sse-connect="/url" + sse-swap="ชื่อ event" บนลูก
  *  WebSocket ws-connect="/url" + <form ws-send> ส่งค่าในฟอร์มเป็น JSON · คำตอบเป็น HTML ที่มี hx-swap-oob
  *  header ตอบกลับ  HX-Redirect · HX-Refresh · HX-Retarget · HX-Reswap · HX-Trigger · HX-Push-Url
@@ -28,6 +28,11 @@
   var inflight = new WeakMap()
   var preloaded = new Map()
   var PRELOAD_TTL = 5000
+  var PRELOAD_LIMIT = 8
+  var PRELOAD_CONCURRENCY = 2
+  var PRELOAD_BYTES = 512 * 1024
+  var preloadActive = 0
+  var preloadEpoch = 0
 
   // ───────────── ตัวช่วยเล็กๆ ─────────────
 
@@ -149,14 +154,23 @@
   function parse(html) {
     var tpl = doc.createElement('template')
     var title = null
+    var head = null
     if (/^\s*<!doctype|<html[\s>]/i.test(html.slice(0, 600))) {
       var d = new DOMParser().parseFromString(html, 'text/html')
       title = d.title
+      head = d.head
       tpl.content.append.apply(tpl.content, Array.prototype.slice.call(d.body.childNodes))
     } else {
       tpl.innerHTML = html
     }
-    return { content: tpl.content, title: title }
+    return { content: tpl.content, title: title, head: head }
+  }
+
+  function replaceMetadata(source) {
+    var selector = 'meta[data-kitsune-page-meta], link[data-kitsune-page-meta]'
+    var tags = source.querySelectorAll(selector)
+    doc.head.querySelectorAll(selector).forEach(function (node) { node.remove() })
+    tags.forEach(function (node) { doc.head.append(doc.importNode(node, true)) })
   }
 
   function swap(target, html, style, select) {
@@ -169,6 +183,7 @@
     }
     insert(target, content, (style || 'innerHTML').split(/\s+/)[0])
     if (parsed.title) doc.title = parsed.title
+    if (target === doc.body && parsed.head) replaceMetadata(parsed.head)
   }
 
   // ───────────── request ─────────────
@@ -254,6 +269,7 @@
     return fetch(u, init).then(function (res) {
       return res.text().then(function (text) {
         done()
+        if (res.ok && verb !== 'get') clearPreloads()
         var xhr = { status: res.status, getResponseHeader: function (n) { return res.headers.get(n) } }
         emit(el, 'htmx:afterRequest', { elt: el, successful: res.ok, xhr: xhr })
 
@@ -416,6 +432,7 @@
   function process(root) {
     var list = [root].concat(Array.prototype.slice.call(root.querySelectorAll('*')))
     list.forEach(function (el) {
+      if (el.tagName === 'A') observeViewportLink(el)
       if (!el.hasAttributes() || bound.has(el)) return
       var seen = false
       for (var i = 0; i < el.attributes.length; i++) {
@@ -445,39 +462,80 @@
     return url.origin === location.origin
   }
 
-  function fetchPage(u, extra) {
-    var key = u.href
-    var hit = !extra && preloaded.get(key)
-    if (hit && Date.now() - hit.at < PRELOAD_TTL) return hit.promise
-    var init = Object.assign({ credentials: 'same-origin', headers: { 'HX-Request': 'true', 'HX-Boosted': 'true', 'HX-Target': 'body', 'HX-Current-URL': location.href } }, extra)
-    return fetch(u, init).then(function (res) {
-      return res.text().then(function (text) {
-        return { status: res.status, url: res.url, text: text, headers: res.headers }
-      })
-    })
+  var navigation = 0
+  var activeNavigation
+
+  function linkDestination(a) {
+    if (!a || a.hasAttribute('download') || (a.target && a.target !== '_self') ||
+        VERBS.some(function (v) { return a.hasAttribute('hx-' + v) }) || !boosted(a)) return null
+    var u = new URL(a.href, location.href)
+    return sameOrigin(u) && !(u.pathname + u.search === here && u.hash) ? u : null
+  }
+
+  function pageResponse(u, extra) {
+    var init = Object.assign({ credentials: 'same-origin', headers: {
+      'HX-Request': 'true', 'HX-Boosted': 'true', 'HX-Target': 'body', 'HX-Current-URL': location.href
+    } }, extra)
+    return fetch(u, init)
+  }
+
+  function pageResult(res, text) {
+    return { status: res.status, url: res.url, text: text, headers: res.headers }
+  }
+
+  async function fetchPage(u, extra) {
+    var res = await pageResponse(u, extra)
+    return pageResult(res, await res.text())
+  }
+
+  function beginNavigation() {
+    if (activeNavigation) activeNavigation.abort()
+    activeNavigation = null
+    return ++navigation
   }
 
   /** แสดงหน้า (ที่ได้จาก fetch) แทนเนื้อหาใน <body> */
-  function show(page, push) {
+  function show(page, target, push) {
+    if (page.headers.get('HX-Refresh') === 'true') return location.reload()
     if (page.headers.get('HX-Redirect')) return navigate(page.headers.get('HX-Redirect'), true)
-    swap(doc.body, page.text, 'innerHTML')
     var finalUrl = new URL(page.url)
+    if (!sameOrigin(finalUrl)) return location.assign(finalUrl.href)
+    if (!finalUrl.hash) finalUrl.hash = target.hash
+    clearPreloads()
+    resetViewport()
     if (push) history.pushState({ kit: 1 }, '', finalUrl.href)
     here = location.pathname + location.search
+    swap(doc.body, page.text, 'innerHTML')
     if (finalUrl.hash) {
-      var t = doc.getElementById(decodeURIComponent(finalUrl.hash.slice(1)))
-      if (t) return t.scrollIntoView()
+      var id = finalUrl.hash.slice(1)
+      try { id = decodeURIComponent(id) } catch (_) {}
+      var t = doc.getElementById(id)
+      if (t) t.scrollIntoView()
+      else window.scrollTo(0, 0)
+    } else {
+      window.scrollTo(0, 0)
     }
-    window.scrollTo(0, 0)
     emit(doc.body, 'htmx:load', {})
   }
 
-  function navigate(href, push) {
+  async function navigate(href, push) {
     var u = new URL(href, location.href)
-    return fetchPage(u).then(
-      function (page) { show(page, push) },
-      function () { location.assign(u.href) },
-    )
+    var id = beginNavigation()
+    if (!sameOrigin(u)) return location.assign(u.href)
+    var controller = new AbortController()
+    activeNavigation = controller
+    var page
+    try {
+      page = await takePreload(u, controller.signal)
+      if (id !== navigation) return
+      if (!page) page = await fetchPage(u, { signal: controller.signal })
+    } catch (_) {
+      if (id === navigation) location.assign(u.href)
+      return
+    } finally {
+      if (activeNavigation === controller) activeNavigation = null
+    }
+    if (id === navigation) return show(page, u, push)
   }
 
   function submitBoosted(form, submitter) {
@@ -492,22 +550,27 @@
     }
     var multipart = /multipart/i.test(form.getAttribute('enctype') || '')
     extra.body = multipart ? fd : new URLSearchParams(Array.from(fd.entries()).map(function (p) { return [p[0], typeof p[1] === 'string' ? p[1] : p[1].name] }))
-    extra.headers = { 'HX-Request': 'true', 'HX-Boosted': 'true', 'HX-Target': 'body', 'HX-Current-URL': location.href }
+    var id = beginNavigation()
+    clearPreloads()
     var btn = form.querySelector('[type=submit]')
     if (btn) btn.disabled = true
     return fetchPage(u, extra).then(
-      function (page) { if (btn) btn.disabled = false; show(page, true) },
-      function () { if (btn) btn.disabled = false; form.submit() },
+      function (page) {
+        if (btn) btn.disabled = false
+        if (page.status < 400) clearPreloads()
+        if (id === navigation) show(page, u, true)
+      },
+      function () {
+        if (btn) btn.disabled = false
+        if (id === navigation) form.submit()
+      },
     )
   }
 
   doc.addEventListener('click', function (e) {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
-    var a = e.target.closest && e.target.closest('a[href]')
-    if (!a || a.hasAttribute('download') || (a.target && a.target !== '_self') || VERBS.some(function (v) { return a.hasAttribute('hx-' + v) })) return
-    if (!boosted(a)) return
-    var u = new URL(a.href, location.href)
-    if (!sameOrigin(u) || (u.pathname + u.search === here && u.hash)) return
+    var u = linkDestination(e.target.closest && e.target.closest('a[href]'))
+    if (!u) return
     e.preventDefault()
     navigate(u.href, true)
   })
@@ -524,44 +587,160 @@
   })
 
   window.addEventListener('popstate', function () {
-    if (location.pathname + location.search === here) return
+    if (location.pathname + location.search === here) {
+      if (activeNavigation) beginNavigation()
+      return
+    }
     navigate(location.href, false)
   })
 
   // ───────────── preload: เริ่มโหลดหน้าก่อนปล่อยนิ้ว ─────────────
 
-  function preload(a) {
-    var u = new URL(a.href, location.href)
-    if (!sameOrigin(u) || u.href === location.href || !boosted(a)) return
-    var hit = preloaded.get(u.href)
-    if (hit && Date.now() - hit.at < PRELOAD_TTL) return
-    var promise = fetchPage(u, {})
-    promise.catch(function () { preloaded.delete(u.href) })
-    preloaded.set(u.href, { at: Date.now(), promise: promise })
+  function clearPreloads() {
+    preloadEpoch++
+    preloaded.forEach(function (entry) { entry.controller.abort() })
+    preloaded.clear()
   }
 
-  function linkIn(e) {
-    var a = e.target.closest && e.target.closest('a[href]')
+  function preloadKey(u) {
+    return u.origin + u.pathname + u.search
+  }
+
+  function preloadTTL(res) {
+    if (res.status !== 200 || res.redirected || res.headers.has('HX-Redirect') || res.headers.has('HX-Refresh') ||
+        !/^text\/html(?:;|$)/i.test(res.headers.get('Content-Type') || '')) return 0
+    var vary = res.headers.get('Vary')
+    if (vary && vary.trim().toLowerCase() !== 'accept-encoding') return 0
+    var directives = (res.headers.get('Cache-Control') || '').toLowerCase().split(',').map(function (d) { return d.trim() })
+    if (!directives.includes('public') || directives.some(function (d) { return /^(private|no-store|no-cache)(?:=|$)/.test(d) })) return 0
+    var maxAge = directives.find(function (d) { return /^max-age=\d+$/.test(d) })
+    var age = Number(res.headers.get('Age') || 0)
+    return maxAge ? Math.min(PRELOAD_TTL, Math.max(0, Number(maxAge.slice(8)) - age) * 1000) : 0
+  }
+
+  async function readPreload(u, entry) {
+    var res = await pageResponse(u, { signal: entry.controller.signal, priority: 'low', cache: 'no-store', redirect: 'manual' })
+    var ttl = preloadTTL(res)
+    if (!res.body) return null
+    if (!ttl) {
+      await res.body.cancel()
+      return null
+    }
+    entry.until = Math.min(entry.until, Date.now() + ttl)
+    var reader = res.body.getReader()
+    var decoder = new TextDecoder()
+    var text = ''
+    var bytes = 0
+    for (;;) {
+      var part = await reader.read()
+      if (part.done) break
+      bytes += part.value.byteLength
+      if (bytes > PRELOAD_BYTES) {
+        await reader.cancel()
+        return null
+      }
+      text += decoder.decode(part.value, { stream: true })
+    }
+    return pageResult(res, text + decoder.decode())
+  }
+
+  async function takePreload(u, signal) {
+    var key = preloadKey(u)
+    var entry = preloaded.get(key)
+    if (!entry) return null
+    preloaded.delete(key)
+    var abort = function () { entry.controller.abort() }
+    var epoch = preloadEpoch
+    signal.addEventListener('abort', abort, { once: true })
+    try {
+      var page = await entry.promise
+      return epoch === preloadEpoch && Date.now() < entry.until ? page : null
+    } finally {
+      signal.removeEventListener('abort', abort)
+    }
+  }
+
+  function preload(a) {
+    var u = linkDestination(a)
+    if (!u || u.pathname + u.search === here || doc.visibilityState === 'hidden' || preloadActive >= PRELOAD_CONCURRENCY) return
+    var connection = navigator.connection
+    if (connection && (connection.saveData || /^(slow-)?2g$/.test(connection.effectiveType))) return
+    var key = preloadKey(u)
+    var hit = preloaded.get(key)
+    if (hit && Date.now() < hit.until) return
+    preloaded.delete(key)
+    if (preloaded.size >= PRELOAD_LIMIT) {
+      var oldest = preloaded.keys().next().value
+      preloaded.get(oldest).controller.abort()
+      preloaded.delete(oldest)
+    }
+    var entry = { until: Date.now() + PRELOAD_TTL, controller: new AbortController() }
+    var timeout = setTimeout(function () { entry.controller.abort() }, PRELOAD_TTL)
+    preloadActive++
+    entry.promise = readPreload(u, entry).catch(function () { return null }).then(function (page) {
+      clearTimeout(timeout)
+      preloadActive--
+      if (!page && preloaded.get(key) === entry) preloaded.delete(key)
+      return page
+    })
+    preloaded.set(key, entry)
+  }
+
+  function preloadMode(a) {
     var host = a && a.closest('[preload]')
-    return a && host ? { a: a, mode: host.getAttribute('preload') || 'mousedown' } : null
+    return host ? host.getAttribute('preload') || 'mousedown' : null
+  }
+
+  var viewportLinks = new Set()
+  var viewportObserver = 'IntersectionObserver' in window ? new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (!entry.isIntersecting && entry.target.isConnected) return
+      viewportObserver.unobserve(entry.target)
+      viewportLinks.delete(entry.target)
+      if (entry.target.isConnected && preloadMode(entry.target) === 'viewport') preload(entry.target)
+    })
+  }) : null
+
+  function resetViewport() {
+    if (viewportObserver) viewportObserver.disconnect()
+    viewportLinks.clear()
+  }
+
+  function observeViewportLink(a) {
+    if (!viewportObserver || viewportLinks.has(a) || preloadMode(a) !== 'viewport' || !linkDestination(a)) return
+    viewportLinks.forEach(function (link) {
+      if (link.isConnected) return
+      viewportObserver.unobserve(link)
+      viewportLinks.delete(link)
+    })
+    if (viewportLinks.size >= 64) return
+    viewportLinks.add(a)
+    viewportObserver.observe(a)
+  }
+
+  function eventLink(e) {
+    return e.target.closest && e.target.closest('a[href]')
   }
 
   doc.addEventListener('mousedown', function (e) {
-    var l = linkIn(e)
-    if (l && e.button === 0) preload(l.a)
+    var a = eventLink(e)
+    var mode = preloadMode(a)
+    if ((mode === 'mousedown' || mode === 'mouseover' || mode === 'viewport') &&
+        e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) preload(a)
   })
   doc.addEventListener('touchstart', function (e) {
-    var l = linkIn(e)
-    if (l) preload(l.a)
+    var a = eventLink(e)
+    var mode = preloadMode(a)
+    if (mode === 'mousedown' || mode === 'mouseover' || mode === 'viewport') preload(a)
   }, { passive: true })
   doc.addEventListener('mouseover', function (e) {
-    var l = linkIn(e)
-    if (l && l.mode === 'mouseover') preload(l.a)
+    var a = eventLink(e)
+    if (preloadMode(a) === 'mouseover' && !a.contains(e.relatedTarget)) preload(a)
   })
 
   // ───────────── เริ่มทำงาน ─────────────
 
-  window.kit = { process: process, swap: swap, navigate: function (u) { return navigate(u, true) } }
+  window.kit = { process: process, swap: swap, replaceMetadata: replaceMetadata, navigate: function (u) { return navigate(u, true) } }
   history.replaceState({ kit: 1 }, '')
 
   function start() {

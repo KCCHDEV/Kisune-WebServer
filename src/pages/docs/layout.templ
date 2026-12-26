@@ -1,0 +1,33 @@
+package docs
+
+import "github.com/KCCHDEV/Kisune-WebServer/internal/routeview"
+
+templ Layout(view routeview.View, content templ.Component) {
+	<div class="ks-docs">
+		<nav aria-label="คู่มือ Kitsune">
+			<strong>คู่มือเฟรมเวิร์ก</strong>
+			<a href="/docs">รู้จัก Kitsune</a>
+			<a href="/docs/guides">เริ่มใช้งาน</a>
+			<a href="/docs/routing">Routing</a>
+			<a href="/docs/layouts">Layouts</a>
+			<a href="/docs/loaders">Loaders</a>
+			if !view.Export {
+				<a href="/docs/todos">Server Actions</a>
+				<strong>ลองกับเซิร์ฟเวอร์จริง</strong>
+				<a href="/#playground">Playground ↗</a>
+				<a href="/#showcase">Showcase ↗</a>
+				<a href="/openapi">OpenAPI ↗</a>
+			}
+		</nav>
+		<article>
+			@content
+		</article>
+	</div>
+}
+
+templ snippet(file, code string) {
+	<figure class="ks-source">
+		<figcaption class="ks-bar"><span aria-hidden="true">&lt;/&gt;</span>{ file }</figcaption>
+		<pre tabindex="0"><code>{ code }</code></pre>
+	</figure>
+}

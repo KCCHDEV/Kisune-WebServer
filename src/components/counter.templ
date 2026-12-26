@@ -1,0 +1,13 @@
+package components
+
+import "strconv"
+
+script incrementClickCount(targetID string) {
+	const output = document.getElementById(targetID);
+	output.textContent = String(Number(output.textContent) + 1);
+}
+
+templ Counter(id string, initial int) {
+	<button class="btn btn-primary" type="button" onclick={ incrementClickCount(id) }>เพิ่มตัวนับ</button>
+	<output id={ id } aria-live="polite">{ strconv.Itoa(initial) }</output>
+}

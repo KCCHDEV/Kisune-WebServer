@@ -1,0 +1,18 @@
+package main
+
+import (
+	"io/fs"
+
+	"starter.local/core"
+	"starter.local/src/api"
+	"starter.local/src/pages"
+)
+
+const projectName = "Kitsune"
+
+func project(assets fs.FS) core.Project {
+	return core.Project{
+		Name: projectName, Files: assets, RegisterAPI: api.Register,
+		Pages: pages.GeneratedPages(), Layouts: pages.GeneratedLayouts(),
+	}
+}

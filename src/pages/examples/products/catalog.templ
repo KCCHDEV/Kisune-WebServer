@@ -1,0 +1,25 @@
+package products
+
+import "github.com/KCCHDEV/Kisune-WebServer/internal/routeview"
+import (
+	"strconv"
+
+	"github.com/KCCHDEV/Kisune-WebServer/internal/exampledata"
+)
+
+templ Catalog(view routeview.View) {
+	{{ items, category := view.Data.([]exampledata.Product), view.Query.Get("category") }}
+	<h1>รายการสินค้า</h1>
+	<form method="get" action="/examples/products/catalog">
+		<label>หมวดหมู่ <input name="category" value={ category }/></label>
+		<button type="submit">กรอง</button>
+	</form>
+	<ul>
+		for _, item := range items {
+			<li><a href={ "/examples/products/" + strconv.Itoa(item.ID) }>{ item.Name }</a></li>
+		}
+	</ul>
+	if len(items) == 0 {
+		<p>ไม่พบสินค้าในหมวดหมู่นี้</p>
+	}
+}

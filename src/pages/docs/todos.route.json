@@ -1,0 +1,8 @@
+{
+  "module": "todos",
+  "cache": {
+    "revalidate": 30,
+    "stale": 60,
+    "tags": ["todos"]
+  }
+}

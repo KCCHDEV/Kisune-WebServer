@@ -1,0 +1,22 @@
+package ui
+
+import (
+	"strconv"
+
+	"github.com/KCCHDEV/Kisune-WebServer/internal/routeview"
+)
+
+templ imageElement(image routeview.ImageSource, alt, sizes, class, loading, priority string) {
+	<img
+		src={ image.Src }
+		srcset={ image.Srcset }
+		sizes={ sizes }
+		alt={ alt }
+		class={ class }
+		width={ strconv.Itoa(image.Width) }
+		height={ strconv.Itoa(image.Height) }
+		loading={ loading }
+		fetchpriority={ priority }
+		decoding="async"
+	/>
+}

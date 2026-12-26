@@ -1,0 +1,34 @@
+package docs
+
+import "github.com/KCCHDEV/Kisune-WebServer/internal/routeview"
+
+templ Guide(view routeview.View) {
+	<h1 id="ks-doc-guide">เริ่มใช้งาน</h1>
+	<p>ติดตั้ง Go 1.25 ขึ้นไป แล้วเปิดเทอร์มินัลในโฟลเดอร์โปรเจกต์ Kitsune ที่มี <code>go.mod</code> และ <code>cmd/dev</code></p>
+	<h2>เปิดเว็บตัวอย่าง</h2>
+	@snippet("Terminal", "go run ./cmd/dev")
+	<p>เปิด URL ที่เทอร์มินัลแสดง พอร์ตเริ่มต้นคือ <code>3000</code> ถ้าพอร์ตนี้ใช้งานอยู่ ให้รัน <code>go run ./cmd/dev -port 5173</code></p>
+	if !view.Export {
+		<p><a href="/#playground">ลอง Playground บนเซิร์ฟเวอร์นี้ ↗</a></p>
+	}
+	<h2>สร้างแอปของคุณ</h2>
+	<p>เปิดเทอร์มินัลอีกหน้าต่างในโฟลเดอร์ Kitsune แล้วสร้างโปรเจกต์เปล่าในโฟลเดอร์ใหม่</p>
+	@snippet("Terminal", `go run ./cmd/create -module example.com/shop ../shop
+cd ../shop
+go run ./cmd/dev -port 0`)
+	<p>ระบบจะเลือกพอร์ตว่างให้ หากต้องการหน้าตัวอย่างด้วย ให้เพิ่ม <code>-preset examples</code> ก่อนพาธปลายทางตอนสร้างโปรเจกต์</p>
+	<h2>เพิ่มหน้าแรกของคุณ</h2>
+	@snippet("src/pages/welcome.templ", `package pages
+
+templ Welcome() {
+    <h1>ยินดีต้อนรับ</h1>
+    <p>หน้านี้เรนเดอร์ด้วย Go</p>
+}`)
+	<p>บันทึกไฟล์แล้วเปิด <code>/welcome</code> ในแอปใหม่ ลองแก้ข้อความในไฟล์อีกครั้งเพื่อดูการรีโหลดอัตโนมัติ</p>
+	<h2>ทดสอบและ build</h2>
+	@snippet("Terminal", `go generate .
+go test ./...
+go build .`)
+	<p>ไฟล์ที่ build ได้รวมหน้าเว็บและไฟล์ใน <code>public/</code> ไว้แล้ว ฐานข้อมูล SQLite จัดเก็บแยกตามพาธใน <code>DB_FILE</code></p>
+	<a class="ks-next" href="/docs/routing">Routing →</a>
+}

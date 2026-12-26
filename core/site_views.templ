@@ -1,0 +1,109 @@
+package core
+
+import "strconv"
+
+templ aboutView() {
+	<h1>เกี่ยวกับ Kitsune</h1>
+	<p>Kitsune ให้บริการหน้า HTML และ JSON API จากเซิร์ฟเวอร์ Go ตัวเดียว</p>
+	<section class="card">
+		<h2>โครงสร้างเซิร์ฟเวอร์</h2>
+		<p>เส้นทาง HTTP ใช้ <code>net/http</code> หน้าเว็บแสดงผลด้วย <code>templ</code> และข้อมูลผู้ใช้กับสินค้าเก็บใน SQLite</p>
+		<p>หน้าเว็บโหลด JavaScript, CSS และฟอนต์จากเซิร์ฟเวอร์เดียวกัน ตัวอย่าง HTML fragments ใช้ <code>kit.js</code> เพื่ออัปเดตเฉพาะส่วนของหน้า</p>
+	</section>
+	<section class="card">
+		<h2>นำไปใช้งาน</h2>
+		<p>โปรแกรมที่ build แล้วมีหน้าเว็บและ static assets ฝังอยู่ เปิดใช้งานได้จากไดเรกทอรีที่คุณต้องการเก็บฐานข้อมูล</p>
+		<p><a href="/docs/guides">คู่มือการใช้งาน</a></p>
+	</section>
+}
+
+templ examplesView() {
+	<h1>ตัวอย่าง</h1>
+	<div class="grid">
+		<section class="card"><h2><a href="/users">ผู้ใช้และ SQLite</a></h2><p>เพิ่มและลบผู้ใช้จากหน้าเว็บหรือ JSON API</p></section>
+		<section class="card"><h2><a href="/examples/products/catalog">รายการสินค้า</a></h2><p>ตัวอย่างการแคชหน้าตามหมวดหมู่</p></section>
+		<section class="card"><h2><a href="/examples/htmx">HTML fragments</a></h2><p>ค้นหาและโหลดสินค้าเพิ่มโดยอัปเดตเฉพาะส่วนของหน้า</p></section>
+		<section class="card"><h2><a href="/examples/validation">Validation</a></h2><p>ตรวจข้อมูลฟอร์มจากเซิร์ฟเวอร์</p></section>
+		<section class="card"><h2><a href="/templ">Templ</a></h2><p>เขียนหน้าและ UI ด้วย Go และ JavaScript</p></section>
+		<section class="card"><h2><a href="/examples/routing">Routing</a></h2><p>อ่าน path parameters และ wildcard routes</p></section>
+		<section class="card"><h2><a href="/examples/stream" hx-boost="false">Streaming SSR</a></h2><p>เห็นโครงหน้าเว็บระหว่างรอข้อมูลสินค้า</p></section>
+		<section class="card"><h2><a href="/examples/sse">Server-Sent Events</a></h2><p>รับข้อมูลจากเซิร์ฟเวอร์อย่างต่อเนื่อง</p></section>
+		<section class="card"><h2><a href="/examples/websocket">WebSocket</a></h2><p>ส่งข้อความในห้องแชตผ่าน WebSocket</p></section>
+		<section class="card"><h2><a href="/examples/upload">อัปโหลดไฟล์</a></h2><p>อ่าน multipart form และแสดงข้อมูลไฟล์</p></section>
+		<section class="card"><h2><a href="/examples/auth">Session</a></h2><p>ทดลองเข้าสู่ระบบในโหมดพัฒนา</p></section>
+		<section class="card"><h2><a href="/examples/cache">Response cache</a></h2><p>ดูสถิติแคชและตรวจ ETag</p></section>
+	</div>
+}
+
+templ staticIndexView(links []staticLink) {
+	<h1>หน้าที่เผยแพร่</h1>
+	<ul>
+		for _, link := range links {
+			<li><a href={ link.URL }>{ link.Label }</a></li>
+		}
+	</ul>
+}
+
+templ errorView(message string) {
+	<h1>{ message }</h1>
+	<p><a href="/">กลับหน้าแรก</a></p>
+}
+
+templ noticeView(message string) {
+	<div class="alert" role="status">{ message }</div>
+}
+
+templ issuesView(issues []validationIssue) {
+	<div class="alert alert-error" role="alert">
+		<strong>ข้อมูลไม่ถูกต้อง</strong>
+		<ul>
+			for _, issue := range issues {
+				<li><code>{ issue.Field }</code> { issue.Message }</li>
+			}
+		</ul>
+	</div>
+}
+
+templ usersView(users []user) {
+	<h1>ผู้ใช้</h1>
+	<section class="card">
+		<h2>เพิ่มผู้ใช้</h2>
+		<form class="form" action="/users" method="post" hx-post="/users" hx-target="#user-list" hx-swap="afterbegin" hx-on--after-request="if(event.detail.successful && !event.detail.xhr.getResponseHeader('HX-Retarget')) this.reset()">
+			<label>ชื่อ <input name="name" required/></label>
+			<label>อีเมล <input name="email" type="email" required/></label>
+			<button class="btn btn-primary">เพิ่ม</button>
+		</form>
+		<div id="form-error" aria-live="polite"></div>
+	</section>
+	<ul id="user-list" class="list">
+		for _, item := range users {
+			@userRowView(item)
+		}
+	</ul>
+}
+
+templ userRowView(item user) {
+	<li id={ "user-" + strconv.FormatInt(item.ID, 10) }>
+		<a href={ "/users/" + strconv.FormatInt(item.ID, 10) }>{ item.Name }</a> <span class="muted">{ item.Email }</span>
+		<button type="button" class="btn btn-sm btn-outline" hx-delete={ "/users/" + strconv.FormatInt(item.ID, 10) } hx-target={ "#user-" + strconv.FormatInt(item.ID, 10) } hx-swap="outerHTML" hx-confirm="ลบผู้ใช้นี้หรือไม่">ลบ</button>
+	</li>
+}
+
+templ userView(item user) {
+	<h1>{ item.Name }</h1>
+	<p>{ item.Email }</p>
+	<p>สร้างเมื่อ { item.Created } UTC</p>
+	<a href="/users">กลับไปยังรายการผู้ใช้</a>
+}
+
+templ openAPIView(enabled bool) {
+	<h1>API</h1>
+	<ul>
+		<li><a href="/api/hello" hx-boost="false">GET /api/hello</a></li>
+		if enabled {
+			<li><a href="/api/users" hx-boost="false">GET /api/users</a></li>
+			<li><a href="/api/me" hx-boost="false">GET /api/me</a></li>
+		}
+	</ul>
+	<p><a href="/openapi/json" hx-boost="false">เปิด OpenAPI JSON</a></p>
+}

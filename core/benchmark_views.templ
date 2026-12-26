@@ -1,0 +1,92 @@
+package core
+
+import "fmt"
+
+templ benchmarkView(scriptURL string) {
+	<h1>ทดสอบความเร็ว</h1>
+	<p><a href="/benchmark/live">ดูข้อมูลเซิร์ฟเวอร์</a></p>
+	<section class="card">
+		<h2>In-process</h2>
+		<form class="form" method="post" action="/benchmark" hx-post="/benchmark" hx-target="#inproc" hx-disabled-elt="find button">
+			<label>
+				จำนวนคำขอต่อรายการ
+				<select name="n"><option value="1000">1,000</option><option value="20000">20,000</option><option value="50000" selected>50,000</option></select>
+			</label>
+			<button class="btn btn-primary">เริ่มวัด</button>
+		</form>
+		<div id="inproc" aria-live="polite"></div>
+	</section>
+	<section class="card">
+		<h2>HTTP load test จากเบราว์เซอร์</h2>
+		<div id="http-bench">
+			<form class="form bench-form" hx-boost="false">
+				<label>
+					Endpoint
+					<select name="endpoint">
+						<option value="/api/bench/text">ข้อความ</option><option value="/api/bench/json">JSON</option>
+						<option value="/api/bench/db">SQLite</option><option value="/api/bench/html">HTML</option>
+						<option value="/api/bench/cached">HTML จากแคช</option><option value="/about">หน้าเว็บเต็ม</option>
+					</select>
+				</label>
+				<label>จำนวนคำขอ <select name="total"><option value="1000">1,000</option><option value="5000">5,000</option><option value="20000">20,000</option></select></label>
+				<label>ยิงพร้อมกัน <select name="concurrency"><option value="1">1</option><option value="6" selected>6</option><option value="16">16</option><option value="64">64</option></select></label>
+				<div class="bench-actions">
+					<button class="btn btn-primary" data-run>เริ่มยิง</button>
+					<button class="btn btn-outline" type="button" data-stop disabled>หยุด</button>
+				</div>
+			</form>
+			<div class="progress" aria-hidden="true"><span data-progress></span></div>
+			<dl class="stat-row">
+				<div class="stat"><dt>req/s</dt><dd class="stat-value" data-stat="rps">–</dd></div>
+				<div class="stat"><dt>เฉลี่ย (ms)</dt><dd class="stat-value" data-stat="avg">–</dd></div>
+				<div class="stat"><dt>p50 (ms)</dt><dd class="stat-value" data-stat="p50">–</dd></div>
+				<div class="stat"><dt>p95 (ms)</dt><dd class="stat-value" data-stat="p95">–</dd></div>
+				<div class="stat"><dt>p99 (ms)</dt><dd class="stat-value" data-stat="p99">–</dd></div>
+				<div class="stat"><dt>เซิร์ฟเวอร์ (ms)</dt><dd class="stat-value" data-stat="server">–</dd></div>
+			</dl>
+			<div class="histogram" data-histogram>
+				<p class="chart-title">การกระจายของ latency <span class="muted" data-hist-note>(ยังไม่มีข้อมูล)</span></p>
+				<div class="histogram-plot" data-plot></div>
+				<div class="chart-tooltip" data-tooltip hidden></div>
+			</div>
+			<table class="table" data-history hidden>
+				<thead><tr><th>Endpoint</th><th>คำขอ</th><th>พร้อมกัน</th><th>req/s</th><th>p50</th><th>p95</th><th>p99</th><th>server</th><th>error</th></tr></thead>
+				<tbody></tbody>
+			</table>
+		</div>
+		<script src={ scriptURL }></script>
+	</section>
+}
+
+templ benchInfoView(info map[string]any) {
+	<h1>สถานะเซิร์ฟเวอร์</h1>
+	<dl class="info-grid">
+		<div><dt>Go</dt><dd>{ fmt.Sprint(info["go"]) }</dd></div>
+		<div><dt>ระบบ</dt><dd>{ fmt.Sprint(info["platform"]) }</dd></div>
+		<div><dt>CPU cores</dt><dd>{ fmt.Sprint(info["cores"]) }</dd></div>
+		<div><dt>หน่วยความจำ</dt><dd>{ fmt.Sprint(info["memoryMB"]) } MB</dd></div>
+		<div><dt>โหมด</dt><dd>{ fmt.Sprint(info["mode"]) }</dd></div>
+	</dl>
+}
+
+templ benchResultsView(items []benchResult) {
+	<table class="table">
+		<thead><tr><th>รายการ</th><th>เส้นทาง</th><th>req/s</th><th>ns/op</th></tr></thead>
+		<tbody>
+			for _, item := range items {
+				<tr><td>{ fmt.Sprint(item.Label) }</td><td>{ fmt.Sprint(item.Route) }</td><td>{ fmt.Sprint(item.OpsPerSec) }</td><td>{ fmt.Sprint(item.NSPerOp) }</td></tr>
+			}
+		</tbody>
+	</table>
+}
+
+templ productTableView(items []product) {
+	<table class="table">
+		<thead><tr><th>ID</th><th>สินค้า</th><th>ราคา (บาท)</th></tr></thead>
+		<tbody>
+			for _, item := range items {
+				<tr><td>{ fmt.Sprint(item.ID) }</td><td>{ fmt.Sprint(item.Name) }</td><td>{ fmt.Sprint(item.Price) }</td></tr>
+			}
+		</tbody>
+	</table>
+}

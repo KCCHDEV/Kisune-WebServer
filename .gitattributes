@@ -1,0 +1,4 @@
+*.go text eol=lf
+*.templ text eol=lf
+*_templ.go linguist-generated=true
+src/pages/routes_gen.go linguist-generated=true

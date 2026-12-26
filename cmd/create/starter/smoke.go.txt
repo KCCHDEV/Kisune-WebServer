@@ -1,0 +1,43 @@
+package core
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+
+	"starter.local/src/api"
+	"starter.local/src/pages"
+)
+
+func TestStarterRoutes(t *testing.T) {
+	s, err := newSite(Project{
+		Name: "Starter", Files: os.DirFS(".."), RegisterAPI: api.Register,
+		Pages: pages.GeneratedPages(), Layouts: pages.GeneratedLayouts(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := openDatabase(":memory:", 0, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	app := newApplication(t.Context(), s, db, configuration{maxBody: 16 << 20})
+	defer app.close()
+	handler, err := app.handler()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for path, status := range map[string]int{"/": 200, "/healthz": 200, "/api/hello": 200, "/api/me": 200, "/examples": 404} {
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
+		if response.Code != status {
+			t.Errorf("GET %s = %d, want %d", path, response.Code, status)
+		}
+		if path == "/" && (!strings.Contains(response.Body.String(), "incrementClickCount") || !strings.Contains(response.Body.String(), ">5</output>")) {
+			t.Errorf("home page is missing the server-rendered value or client script")
+		}
+	}
+}

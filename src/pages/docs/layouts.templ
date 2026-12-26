@@ -1,0 +1,21 @@
+package docs
+
+templ Layouts() {
+	<h1 id="ks-doc-layouts">Layouts</h1>
+	<p>วาง <code>layout.templ</code> ในโฟลเดอร์ของหน้าเพื่อใช้โครงเดียวกันกับหน้าลูก เช่น เมนูคู่มือที่เห็นอยู่บนหน้านี้</p>
+	@snippet("src/pages/docs/layout.templ", `package docs
+
+templ Layout(content templ.Component) {
+    <nav>
+        <a href="/docs">เอกสาร</a>
+        <a href="/docs/guides">เริ่มใช้งาน</a>
+    </nav>
+    <article>
+        @content
+    </article>
+}`)
+	<h2>ซ้อน layout ตามโฟลเดอร์</h2>
+	<p>เมื่อเปิด <code>/docs/guides</code> ระบบจะเรนเดอร์เนื้อหาหน้า แล้วนำไปวางที่ <code>{ "@content" }</code> ใน layout ของ <code>docs</code> หากมี layout ที่รากด้วย จะครอบเป็นชั้นนอกสุด</p>
+	<p>หาก layout ต้องอ่านข้อมูลจาก loader ให้รับ <code>view routeview.View</code> เพิ่มเป็นพารามิเตอร์แรกก่อน <code>content</code></p>
+	<a class="ks-next" href="/docs/loaders">Loaders →</a>
+}

@@ -1,0 +1,13 @@
+package pages
+
+import "github.com/KCCHDEV/Kisune-WebServer/src/components"
+
+func counterStart() int {
+	return 2 + 3
+}
+
+templ TemplDemo() {
+	<h1>Go และ JavaScript ในไฟล์ templ</h1>
+	<p>Go คำนวณค่าเริ่มต้นบนเซิร์ฟเวอร์ ส่วน JavaScript อัปเดตตัวนับในเบราว์เซอร์</p>
+	@components.Counter("templ-clicks", counterStart())
+}

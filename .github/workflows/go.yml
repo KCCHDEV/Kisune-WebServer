@@ -1,0 +1,58 @@
+name: Go CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Go ${{ matrix.go }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            go: '1.25.x'
+          - os: windows-latest
+            go: stable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ matrix.go }}
+      - run: go mod download
+      - run: go mod verify
+      - name: Check generated templates and routes
+        shell: bash
+        run: |
+          go generate .
+          git diff --exit-code
+          test -z "$(git ls-files --others --exclude-standard)"
+      - run: go vet ./...
+      - name: Test with race detection
+        if: runner.os == 'Linux'
+        run: go test -race ./...
+      - name: Test on Windows
+        if: runner.os == 'Windows'
+        run: go test ./...
+      - name: Check browser scripts
+        if: runner.os == 'Linux'
+        run: |
+          for file in public/*.js cmd/dev/*.js; do node --check "$file"; done
+      - run: go build .
+      - name: Export static pages
+        shell: bash
+        run: |
+          go run . export site
+          test -s site/index.html
+          test -s site/docs/index.html
+          test -s site/404.html
