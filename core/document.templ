@@ -2,15 +2,26 @@ package core
 
 templ document(p page, asset func(string) string, content templ.Component) {
 	<!DOCTYPE html>
-	<html lang="th">
+	<html
+		lang="th"
+		if p.Examples {
+			data-theme="dark"
+		}
+	>
 		<head>
 			<meta charset="utf-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1"/>
 			<title>{ documentTitle(p) }</title>
 			@pageMetadata(p)
 			<link rel="stylesheet" href={ asset("style.css") }/>
+			if p.Examples {
+				<link rel="stylesheet" href={ asset("home.css") }/>
+			}
 			<script src={ asset("theme.js") }></script>
 			<script src={ asset("kit.js") } defer></script>
+			if p.Examples && !p.Export {
+				<script src={ asset("home.js") } defer></script>
+			}
 			if p.LiveReload != "" {
 				<script src="/_kitsune/live-reload.js" data-revision={ p.LiveReload } defer></script>
 			}
@@ -18,21 +29,38 @@ templ document(p page, asset func(string) string, content templ.Component) {
 		<body hx-boost="true" hx-ext="preload">
 			<nav class="nav" aria-label="เมนูหลัก">
 				<div class="container nav-inner">
-					<a class="brand" href="/" preload>{ p.Project }</a>
+					<a class="brand" href="/" preload>
+						if p.Examples {
+							<svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true">
+								<path fill="#ee4626" d="M2 2 15 10Q20 8 25 10L38 2 35 19 38 24 20 38 2 24 5 19Z"></path>
+								<path fill="#fff" d="m5 20 10 3 5 8 5-8 10-3-15 16Z"></path>
+								<path fill="#222230" d="m9 16 7 3 1 3-5-2zm22 0-7 3-1 3 5-2zM17 30h6l-3 4z"></path>
+							</svg>
+						}
+						{ p.Project }
+					</a>
 					if !p.Export {
 						<div class="nav-links">
 							if p.Examples {
 								<a href="/docs" preload>เอกสาร</a>
-								<a href="/examples" preload>ตัวอย่าง</a>
-								<a href="/users" preload>ผู้ใช้</a>
+								<a href="/#playground">Playground</a>
+								<a href="/#showcase">Showcase</a>
 								<a href="/benchmark" preload>Benchmark</a>
+								<a href="/#roadmap">Roadmap</a>
 							} else {
 								<a href="/openapi" preload>API</a>
 							}
 						</div>
 					}
 					<div class="nav-actions">
-						<button class="btn btn-ghost btn-sm" type="button" onclick="toggleTheme()">สลับธีม</button>
+						if p.Examples {
+							<a class="icon-btn" href="https://github.com/KCCHDEV/Kisune-WebServer" aria-label="GitHub" title="GitHub">
+								<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .7a11.6 11.6 0 0 0-3.67 22.6c.58.1.79-.25.79-.56v-2.15c-3.23.7-3.91-1.38-3.91-1.38-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.71.08-.71 1.17.08 1.78 1.2 1.78 1.2 1.04 1.77 2.72 1.26 3.38.96.1-.75.4-1.26.74-1.55-2.58-.29-5.29-1.29-5.29-5.73 0-1.27.46-2.3 1.2-3.12-.12-.29-.51-1.47.11-3.07 0 0 .98-.31 3.2 1.19a11 11 0 0 1 5.81 0c2.22-1.5 3.19-1.19 3.19-1.19.64 1.6.24 2.78.12 3.07.75.82 1.2 1.85 1.2 3.12 0 4.45-2.72 5.43-5.31 5.72.42.36.79 1.07.79 2.16v3.18c0 .31.21.67.8.56A11.6 11.6 0 0 0 12 .7Z"></path></svg>
+							</a>
+						}
+						<button class="icon-btn" type="button" aria-label="สลับธีม" title="สลับธีม" onclick="toggleTheme()">
+							<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"></path></svg>
+						</button>
 					</div>
 				</div>
 			</nav>
@@ -45,6 +73,7 @@ templ document(p page, asset func(string) string, content templ.Component) {
 					if !p.Export {
 						if p.Examples {
 							<a href="/about">เกี่ยวกับ</a>
+							<a href="/examples">ตัวอย่าง</a>
 						}
 						<a href="/openapi">API</a>
 					}

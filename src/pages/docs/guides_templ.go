@@ -31,18 +31,58 @@ func Guide(view routeview.View) templ.Component {
 			templ_7745c5c3_Var1 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		exported := view.Export
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1>คู่มือการใช้งาน</h1><ol><li>รัน <code>go run ./cmd/dev</code> จากไดเรกทอรีโปรเจกต์</li><li>เปิด <a href=\"/\">หน้าแรก</a> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1 id=\"ks-doc-guide\">เริ่มใช้งาน</h1><p>ติดตั้ง Go 1.25 ขึ้นไป แล้วเปิดเทอร์มินัลในโฟลเดอร์โปรเจกต์ Kitsune ที่มี <code>go.mod</code> และ <code>cmd/dev</code></p><h2>เปิดเว็บตัวอย่าง</h2>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if !exported {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<span>หรือทดสอบ <a href=\"/api/hello\" hx-boost=\"false\">JSON API</a></span>")
+		templ_7745c5c3_Err = snippet("Terminal", "go run ./cmd/dev").Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<p>เปิด URL ที่เทอร์มินัลแสดง พอร์ตเริ่มต้นคือ <code>3000</code> ถ้าพอร์ตนี้ใช้งานอยู่ ให้รัน <code>go run ./cmd/dev -port 5173</code></p>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if !view.Export {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<p><a href=\"/#playground\">ลอง Playground บนเซิร์ฟเวอร์นี้ ↗</a></p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "</li><li>รัน <code>go test ./...</code> เพื่อตรวจการทำงาน</li></ol>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<h2>สร้างแอปของคุณ</h2><p>เปิดเทอร์มินัลอีกหน้าต่างในโฟลเดอร์ Kitsune แล้วสร้างโปรเจกต์เปล่าในโฟลเดอร์ใหม่</p>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = snippet("Terminal", `go run ./cmd/create -module example.com/shop ../shop
+cd ../shop
+go run ./cmd/dev -port 0`).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<p>ระบบจะเลือกพอร์ตว่างให้ หากต้องการหน้าตัวอย่างด้วย ให้เพิ่ม <code>-preset examples</code> ก่อนพาธปลายทางตอนสร้างโปรเจกต์</p><h2>เพิ่มหน้าแรกของคุณ</h2>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = snippet("src/pages/welcome.templ", `package pages
+
+templ Welcome() {
+    <h1>ยินดีต้อนรับ</h1>
+    <p>หน้านี้เรนเดอร์ด้วย Go</p>
+}`).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<p>บันทึกไฟล์แล้วเปิด <code>/welcome</code> ในแอปใหม่ ลองแก้ข้อความในไฟล์อีกครั้งเพื่อดูการรีโหลดอัตโนมัติ</p><h2>ทดสอบและ build</h2>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = snippet("Terminal", `go generate .
+go test ./...
+go build .`).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<p>ไฟล์ที่ build ได้รวมหน้าเว็บและไฟล์ใน <code>public/</code> ไว้แล้ว ฐานข้อมูล SQLite จัดเก็บแยกตามพาธใน <code>DB_FILE</code></p><a class=\"ks-next\" href=\"/docs/routing\">Routing →</a>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

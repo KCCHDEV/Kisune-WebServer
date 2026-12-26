@@ -1,6 +1,33 @@
 package docs
 
-templ Routing() {
-	<h1>Routing</h1>
-	<p>สร้างไฟล์ <code>.templ</code> ใต้ <code>src/pages</code> เพื่อเพิ่มเส้นทาง เช่น <code>about.templ</code> สำหรับ <code>/about</code> ใช้ <code>param_id.templ</code> สำหรับพารามิเตอร์ และ <code>catchall_path.templ</code> เพื่อจับเส้นทางส่วนที่เหลือ</p>
+import "github.com/KCCHDEV/Kisune-WebServer/internal/routeview"
+
+templ Routing(view routeview.View) {
+	<h1 id="ks-doc-routing">Routing</h1>
+	<p>Kitsune สร้างเส้นทางจากชื่อไฟล์ใน <code>src/pages</code> ชื่อโฟลเดอร์เป็นส่วนหนึ่งของ URL ส่วน <code>page.templ</code> เป็นหน้าหลักของโฟลเดอร์</p>
+	@snippet("src/pages/", `index.templ                      /
+docs/page.templ                  /docs
+docs/guides.templ                /docs/guides
+examples/products/param_id.templ /examples/products/42
+docs/files/catchall_path.templ   /docs/files/go/setup`)
+	<h2>อ่านค่าจาก URL</h2>
+	<p>ใช้ <code>param_id.templ</code> เพื่อรับค่าเพียงส่วนเดียว หรือ <code>catchall_path.templ</code> เพื่อรับพาธที่เหลือ เช่น <code>go/setup</code> จากตัวอย่างด้านบน</p>
+	@snippet("src/pages/docs/files/catchall_path.templ", `package files
+
+import "example.com/shop/internal/routeview"
+
+templ File(view routeview.View) {
+    <p>{ view.Params["path"] }</p>
+}`)
+	<p>แทน <code>example.com/shop</code> ด้วยชื่อ module ใน <code>go.mod</code> ของแอป เมื่อแก้ชื่อไฟล์ dev server จะลงทะเบียนเส้นทางใหม่ให้ หากเส้นทางชนกันให้ดูชื่อไฟล์ต้นทางในข้อความแจ้งเตือน</p>
+	if !view.Export {
+		<p><a href="/#try-route">ลองเปลี่ยน ID ใน Playground ↗</a></p>
+	}
+	<h2>สร้าง HTML ล่วงหน้า</h2>
+	@snippet("src/pages/docs/guides.route.json", `{"prerender": true}`)
+	<p>หน้าที่ไม่ได้ใช้ loader หรือแคชรายคำขอสามารถเปิด prerender ได้ ถ้าพาธมีพารามิเตอร์ ให้ส่งชุดค่าผ่าน <code>GenerateStaticParams</code> ในทะเบียนหน้า</p>
+	if !view.Export {
+		<p><a href="/#try-static">เทียบหน้าที่สร้างไว้กับหน้าแบบ dynamic ↗</a></p>
+	}
+	<a class="ks-next" href="/docs/layouts">Layouts →</a>
 }

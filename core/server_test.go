@@ -57,6 +57,26 @@ func request(t *testing.T, handler http.Handler, method, path, body string, head
 	return w
 }
 
+func TestShowcaseAndGuideLinks(t *testing.T) {
+	_, handler := testApplication(t)
+	get := func(path string) string {
+		return request(t, handler, "GET", path, "", nil, 200).Body.String()
+	}
+	home, docs := get("/"), get("/docs")
+	for _, name := range []string{"home.css", "home.js"} {
+		url := testSite().assetURL(name)
+		if !strings.Contains(home, url) || !strings.Contains(docs, url) || !strings.Contains(url, "?v=") {
+			t.Errorf("missing versioned showcase asset %s", url)
+		}
+		get(url)
+	}
+	for _, id := range []string{"try-route", "try-static", "try-stream", "try-cache", "try-api", "realtime", "showcase"} {
+		if !strings.Contains(docs, `href="/#`+id+`"`) || !strings.Contains(home, `id="`+id+`"`) {
+			t.Errorf("guide does not link to a valid showcase target %s", id)
+		}
+	}
+}
+
 func TestRoutes(t *testing.T) {
 	_, handler := testApplication(t)
 	for _, path := range []string{

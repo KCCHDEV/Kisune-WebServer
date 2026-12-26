@@ -6,7 +6,8 @@ import "github.com/KCCHDEV/Kisune-WebServer/internal/exampledata"
 
 templ Todos(view routeview.View) {
 	{{ items, actions := view.Data.([]exampledata.Todo), view.Actions }}
-	<h1>Server actions</h1>
+	<h1 id="ks-doc-todos">Server Actions</h1>
+	<p>ลองเพิ่มงานแล้วลบออก ฟอร์มจะส่ง POST ไปยัง action ของหน้านี้ จากนั้น Kitsune จะล้างแคชที่ติดแท็ก <code>todos</code> รายการในเดโมนี้เป็นข้อมูลที่ใช้ร่วมกัน</p>
 	<form class="form" method="post" action={ actions["add"] } hx-post={ actions["add"] } hx-target="#todo-feedback">
 		<label>รายการใหม่ <input name="text" required maxlength="80"/></label>
 		<button class="btn btn-primary">เพิ่ม</button>

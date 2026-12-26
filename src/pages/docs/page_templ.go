@@ -31,18 +31,29 @@ func Index(view routeview.View) templ.Component {
 			templ_7745c5c3_Var1 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		exported := view.Export
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1>เอกสาร Kitsune</h1><ul><li><a href=\"/docs/guides\">เริ่มใช้งาน</a></li><li><a href=\"/docs/routing\">Routing</a></li><li><a href=\"/docs/layouts\">Layouts</a></li><li><a href=\"/docs/loaders\">โหลดข้อมูลใน handler</a></li>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1 id=\"ks-doc-index\">รู้จัก Kitsune</h1><p>Kitsune คือเฟรมเวิร์ก Full-stack สำหรับ Go ใช้ไฟล์ <code>.templ</code> สร้างหน้าเว็บและใช้ <code>net/http</code> เขียน API ในโปรเจกต์เดียวกัน</p><h2>จากไฟล์เดียวสู่หน้าเว็บ</h2><p>ตัวอย่างนี้ใช้ชื่อไฟล์รับ ID จาก URL แล้วให้ Go เรนเดอร์เป็น HTML บนเซิร์ฟเวอร์</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if !exported {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<li><a href=\"/docs/todos\">Server actions</a></li><li><a href=\"/openapi\">OpenAPI</a></li>")
+		templ_7745c5c3_Err = snippet("src/pages/examples/routing/param_id.templ", `templ PathParameter(view routeview.View) {
+    {{ id := view.Params["id"] }}
+    <h1>Path parameter</h1>
+    <p>{ id }</p>
+}`).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<div class=\"ks-flow\" aria-label=\"เส้นทางการเรนเดอร์\"><samp>/examples/routing/42</samp><span aria-hidden=\"true\">→</span> <samp>Params[\"id\"]</samp><span aria-hidden=\"true\">→</span> <samp>&lt;p&gt;42&lt;/p&gt;</samp></div><p><a href=\"/examples/routing/42\">เปิดหน้าที่ได้ ↗</a></p>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if !view.Export {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<h2>ลองใช้ Kitsune ใน Playground</h2><div class=\"ks-links\"><a href=\"/#try-route\"><b>File routing ↗</b>เปลี่ยน ID แล้วดูหน้าเว็บที่ได้</a> <a href=\"/#try-stream\"><b>Streaming SSR ↗</b>ดูเวลาที่แต่ละส่วนมาถึง</a> <a href=\"/#try-cache\"><b>Caching ↗</b>เทียบการอ่านแคชตามหมวดสินค้า</a> <a href=\"/#try-static\"><b>Prerender ↗</b>ลอง URL ที่สร้าง HTML ไว้ล่วงหน้า</a> <a href=\"/#try-api\"><b>JSON API ↗</b>ส่งชื่อให้ Go แล้วดูข้อมูลตอบกลับ</a> <a href=\"/#realtime\"><b>Server-Sent Events ↗</b>รับข้อมูลต่อเนื่องผ่านการเชื่อมต่อเดียว</a></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "</ul>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<a class=\"ks-next\" href=\"/docs/guides\">เริ่มใช้งาน →</a>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

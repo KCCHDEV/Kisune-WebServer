@@ -1,6 +1,8 @@
 # Kitsune
 
-Kitsune เป็นเว็บเซิร์ฟเวอร์ Go สำหรับหน้า HTML, JSON API และตัวอย่าง WebSocket กับ Server-Sent Events ใช้ `net/http`, `templ` และ SQLite หน้าเว็บ, JavaScript, CSS และฟอนต์ฝังอยู่ใน executable
+[ฟีเจอร์ที่วางแผนไว้](ROADMAP.md) · [ลองใช้เฟรมเวิร์กในเครื่อง](http://127.0.0.1:3000/#playground)
+
+Kitsune เป็นเฟรมเวิร์ก Full-stack บน Go สำหรับสร้างหน้าเว็บและ JSON API ด้วย `net/http`, `templ` และ SQLite รองรับ WebSocket และ Server-Sent Events หน้าเว็บ, JavaScript, CSS และฟอนต์ฝังอยู่ใน executable
 
 ## เริ่มใช้งาน
 

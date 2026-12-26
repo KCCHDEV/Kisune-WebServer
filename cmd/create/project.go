@@ -159,7 +159,7 @@ func projectFiles(source fs.FS, p project) (map[string][]byte, error) {
 }
 
 func keepAsset(name string, examples bool) bool {
-	if !examples && name == "public/bench.js" {
+	if !examples && (name == "public/bench.js" || name == "public/home.js" || name == "public/home.css" || name == "public/kitsune.jpg") {
 		return false
 	}
 	switch strings.ToLower(path.Ext(name)) {

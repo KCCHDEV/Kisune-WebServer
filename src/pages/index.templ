@@ -1,24 +1,174 @@
 package pages
 
-import "github.com/KCCHDEV/Kisune-WebServer/internal/routeview"
+import (
+	"strconv"
+
+	"github.com/KCCHDEV/Kisune-WebServer/internal/routeview"
+)
+
+type liveDemo struct {
+	id, name, file, code, caption, path string
+}
+
+var liveDemos = []liveDemo{
+	{"route", "File routing", "examples/products/param_id.templ", `templ Detail(view routeview.View) {
+    {{ item := view.Data.(exampledata.Product) }}
+    <h1>{ item.Name }</h1>
+    <dl>
+        <dt>หมวดหมู่</dt>
+        <dd>{ item.Category }</dd>
+        <dt>ราคา</dt>
+        <dd>{ strconv.Itoa(item.Price) } บาท</dd>
+    </dl>
+}`, "ชื่อไฟล์ param_id.templ รับ ID จาก URL ลองเปลี่ยน ID เพื่อให้ loader อ่านสินค้าอีกชิ้นจาก SQLite", "/examples/products/42"},
+	{"stream", "Streaming SSR", "examples/stream/route.json", `{
+    "module": "streamDemo",
+    "stream": true
+}`, "เดโมหน่วง loader ไว้ 350 ms ดูว่าเบราว์เซอร์ได้รับ loading.templ และจำนวนสินค้าครบเมื่อไร", "/examples/stream"},
+	{"cache", "Caching", "examples/products/catalog.route.json", `{
+    "module": "catalog",
+    "cache": {
+        "revalidate": 60,
+        "stale": 30,
+        "tags": ["products"],
+        "query": ["category"]
+    }
+}`, "ทดสอบด้วยสองคำขอต่อหมวด ดู X-Cache และเวลาที่เบราว์เซอร์ใช้ ถ้าหน้านี้อยู่ในแคชแล้ว ทั้งสองครั้งอาจได้ HIT", "/examples/products/catalog?category=SSD"},
+	{"static", "Prerender", "src/pages/example_routes.go", `GenerateStaticParams: func(_ context.Context) (
+    []map[string]string, error,
+) {
+    return []map[string]string{
+        {"id": "42"},
+        {"id": "64"},
+    }, nil
+},`, "สร้าง HTML ให้ ID 42 และ 64 ตอนเริ่มแอป ลอง ID 43 เพื่อดูเส้นทางที่เรนเดอร์เมื่อมีคำขอ", "/examples/routing/42"},
+	{"api", "JSON API", "src/api/hello.go", `func Register(mux *http.ServeMux) {
+    mux.HandleFunc("GET /api/hello", hello)
+}`, "ใส่ชื่อเพื่อส่ง query ให้ handler ของ Go แล้วดู JSON ที่ตอบกลับ", "/api/hello"},
+}
 
 templ Home(view routeview.View) {
-	{{ projectName := view.Project }}
-	<section class="hero">
-		<div class="container hero-inner">
-			<div class="hero-copy">
-				<h1 class="hero-title">{ projectName }</h1>
-				<p class="hero-lead">เว็บเซิร์ฟเวอร์ Go สำหรับ HTML, JSON, SQLite และการสื่อสารแบบเรียลไทม์</p>
-				<div class="hero-cta">
-					<a class="btn btn-primary" href="/docs" preload="viewport">เริ่มใช้งาน</a>
-					<a class="btn btn-outline" href="/examples">ดูตัวอย่าง</a>
+	<kitsune-showcase>
+		<section class="ks-stage">
+			<canvas aria-hidden="true"></canvas>
+			<div class="ks-focus">
+				<h1>{ view.Project }<span>.</span></h1>
+				<h2>Full-stack framework for Go</h2>
+				<p>สร้างหน้าเว็บและ API ด้วย Go และ templ<br/>ส่ง HTML แบบสตรีม แล้ว deploy ทั้งแอปด้วยไฟล์เดียว</p>
+				<div class="ks-actions">
+					<a class="ks-go" href="/docs/guides" preload>เริ่มใช้งาน <span aria-hidden="true">→</span></a>
+					<button class="ks-copy" type="button" title="คัดลอกคำสั่งสำหรับรันในโฟลเดอร์โปรเจกต์"><span>$</span><samp>go run ./cmd/dev</samp><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"></rect><path d="M15 5V3H4v13h1"></path></svg></button>
+					<small role="status"></small>
 				</div>
 			</div>
-			<div class="card hero-visual">
-				<h2>รันในเครื่อง</h2>
-				<pre><code>go run .</code></pre>
-				<p><a href="/healthz" hx-boost="false">ตรวจสถานะเซิร์ฟเวอร์</a></p>
+			<button type="button" class="ks-motion" aria-label="หยุดภาพเคลื่อนไหว" title="หยุดภาพเคลื่อนไหว">Ⅱ</button>
+		</section>
+		<section class="ks-shell ks-lab" id="playground" aria-label="ทดลองเฟรมเวิร์ก">
+			<div class="ks-switch">
+				for i, d := range liveDemos {
+					<button type="button" id={ "try-" + d.id } data-demo={ d.id } aria-controls={ "demo-" + d.id } aria-pressed={ strconv.FormatBool(i == 0) }>{ d.name }</button>
+				}
 			</div>
-		</div>
-	</section>
+			for i, d := range liveDemos {
+				<article id={ "demo-" + d.id } hidden?={ i != 0 }>
+					<div class="ks-source">
+						<div class="ks-bar">
+							<span aria-hidden="true">&lt;/&gt;</span>
+							{ d.file }
+							<button type="button" class="ks-copy-code" aria-label={ "คัดลอกโค้ด " + d.name } title="คัดลอกโค้ด">
+								<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"></rect><path d="M15 5V3H4v13h1"></path></svg>
+							</button>
+						</div>
+						<pre tabindex="0"><code>{ d.code }</code></pre>
+						<small role="status"></small>
+					</div>
+					<div class="ks-live">
+						<div class="ks-bar"><i></i>Live preview <output></output></div>
+						<div class="ks-inside">
+							<a href={ d.path } hx-boost="false" class="ks-url"><b>GET</b> <samp>{ d.path }</samp> ↗</a>
+							<p>{ d.caption }</p>
+							<form hx-boost="false" action={ d.path } method="get">
+								switch d.id {
+									case "route", "static":
+										for _, id := range []string{"42", "43", "64"} {
+											<button type="submit" name="id" value={ id }>{ "ID " + id }</button>
+										}
+									case "stream":
+										<button type="submit">▶ ดูการส่ง HTML</button>
+									case "cache":
+										for _, category := range []string{"SSD", "เมาส์", "จอ"} {
+											<button type="submit" name="category" value={ category }>{ category }</button>
+										}
+									case "api":
+										<input name="name" value="Kitsune" aria-label="ชื่อที่ใช้ทักทาย" maxlength="60" required/>
+										<button type="submit">ส่งคำขอ</button>
+								}
+							</form>
+							<div class="ks-result" aria-live="polite"><a href={ d.path } hx-boost="false">เปิดตัวอย่าง ↗</a></div>
+						</div>
+					</div>
+				</article>
+			}
+		</section>
+		<section class="ks-shell ks-realtime" id="realtime">
+			<div>
+				<span class="ks-tag">Server-Sent Events</span>
+				<h2>ข้อมูลสดบนหน้าเดิม</h2>
+				<p>Go ส่งราคาจำลองทุกวินาทีผ่านการเชื่อมต่อเดียว กราฟวาดจุดใหม่เมื่อได้รับ event ลองหยุดสตรีมแล้วเริ่มใหม่ได้เลย</p>
+				<button type="button" class="ks-go ks-connect">เปิดสตรีม</button>
+				<a href="/examples/sse" hx-boost="false">ดูตัวอย่างเต็ม ↗</a>
+			</div>
+			<div class="ks-scope">
+				<div class="ks-bar">/examples/sse/stream <output>ยังไม่เชื่อมต่อ</output></div>
+				<strong>—</strong><small>ราคาเดโม</small>
+				<svg viewBox="0 0 480 150" role="img" aria-label="ราคาจำลอง 30 ค่าล่าสุด">
+					<defs>
+						<linearGradient id="ks-price-fill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".4"></stop><stop offset="1" stop-color="currentColor" stop-opacity="0"></stop></linearGradient>
+					</defs>
+					<polygon fill="url(#ks-price-fill)"></polygon>
+					<polyline fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"></polyline>
+					<circle cx="0" cy="75" r="5" fill="currentColor"></circle>
+				</svg>
+				<code>source.addEventListener("price", updateChart)</code>
+			</div>
+		</section>
+		<section class="ks-shell ks-gallery" id="showcase">
+			<span class="ks-tag">Showcase</span>
+			<h2>สร้างอะไรได้บ้าง</h2>
+			<div>
+				<a href="/examples/products/catalog">
+					<div class="ks-mini ks-store" aria-hidden="true">
+						<svg viewBox="0 0 100 80" fill="none" stroke="currentColor" stroke-width="3"><rect x="9" y="7" width="82" height="51" rx="5"></rect><path d="M44 58v11m12-11v11m-23 1h34"></path><path d="M10 48h80"></path></svg>
+						<div>จอ Lite 1042<br/>39,588 ฿</div>
+					</div>
+					<b>Product catalog ↗</b><span>กรองสินค้าจาก SQLite และแยกแคชตาม query</span>
+				</a>
+				<a href="/docs/todos">
+					<div class="ks-mini ks-list" aria-hidden="true">
+						<div>✓　<del>สร้างหน้าแรก</del></div>
+						<div>✓　<del>เชื่อมต่อ API</del></div>
+						<div>○　ทดสอบบนมือถือ</div>
+					</div>
+					<b>Task manager ↗</b><span>เพิ่มและลบงานด้วย Server Actions พร้อมล้างแคชตามแท็ก</span>
+				</a>
+				<a href="/examples/websocket" hx-boost="false">
+					<div class="ks-mini ks-chat" aria-hidden="true">
+						<div>เห็นข้อความไหม?</div>
+						<div>เห็นแล้ว ส่งมาได้เลย</div>
+						<div>• • •</div>
+					</div>
+					<b>Live chat ↗</b><span>เปิดสองหน้าต่างแล้วส่งข้อความหากันผ่าน WebSocket</span>
+				</a>
+			</div>
+			<a href="/examples">ตัวอย่างทั้งหมด →</a>
+		</section>
+		<section class="ks-shell ks-plan" id="roadmap">
+			<h2>ฟีเจอร์ที่วางแผนไว้</h2>
+			<p>แนวทางที่เสนอสำหรับ Kitsune ในอนาคต</p>
+			<details open><summary>DevTools profiler</summary><p>เปิดหน้าไหนก็ไล่ดูเวลาของ loader, render และการรอแคชของหน้านั้นได้ พร้อมลิงก์กลับไปยังไฟล์ต้นทาง</p></details>
+			<details><summary>Typed routes</summary><p>สร้างฟังก์ชัน Go สำหรับประกอบ URL จากไฟล์ใน src/pages เพื่อให้ compiler ช่วยตรวจพารามิเตอร์เมื่อย้ายหรือเปลี่ยนชื่อหน้า</p></details>
+			<details><summary>Distributed cache</summary><p>ใช้ Redis ร่วมกันหลายเซิร์ฟเวอร์ แล้วล้างข้อมูลและ HTML ด้วยแท็กเดียวจากเครื่องใดก็ได้</p></details>
+			<details><summary>Deployment adapters</summary><p>สร้างชุดไฟล์สำหรับ Docker และเว็บ static พร้อมตรวจความพร้อมของแอปก่อนรับคำขอ</p></details>
+		</section>
+	</kitsune-showcase>
 }
